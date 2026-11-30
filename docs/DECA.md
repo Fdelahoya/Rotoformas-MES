@@ -1,12 +1,15 @@
 # DeCA en el MES Rotoformas
 
-**DeCA · Transporte** está en el menú lateral de Google Sites del MES y se
-abre en una pestaña nueva. Google Sites muestra la misma navegación a todos
-sus visitantes. El enlace abre la aplicación web de Gestión del MES, que
-requiere una cuenta Google verificada de `rotoformas.com`. Apps Script comprueba
-la identidad al abrir `?modo=deca` y en cada operación. La vista de Producción
-y trazabilidad no contiene otro enlace de menú a DeCA. El Pesaje abierto
-directamente con una cuenta corporativa conserva su acceso.
+**DeCA** está en el menú lateral del MES y abre una página interna en la misma
+pestaña. El formulario se muestra dentro de Google Sites con la barra lateral
+a la vista. Google Sites muestra la misma navegación a todos sus visitantes.
+El formulario y el historial requieren una cuenta Google verificada de
+`rotoformas.com`. Apps Script comprueba la identidad al abrir `?modo=deca`
+y en cada operación. El menú de Producción y trazabilidad no incluye un enlace
+a DeCA. El Pesaje abierto directamente con una cuenta corporativa conserva su
+acceso.
+
+[Página publicada de DeCA](https://sites.google.com/rotoformas.com/estandarizacion/deca)
 
 El flujo emite un documento por envío de transporte público interior de mercancías,
 antes de que empiece el servicio. Incluye cargador contractual, transportista
@@ -43,9 +46,10 @@ y [Resolución de 5 de junio de 2026](https://www.boe.es/eli/es/res/2026/06/05/(
    python short-links/build_deca_package.py /ruta/rotoformas-deca-update.zip
    ```
 
-2. Respaldar el `index.php` vigente de `qr.rotoformas.com`. Subir el ZIP a la raíz
-   del subdominio, extraer primero en una ubicación temporal y copiar completo
-   `deca/` antes de sustituir `index.php`. El ZIP conserva las rutas de etiquetas
+2. Respaldar el `index.php` vigente de `qr.rotoformas.com` fuera de su raíz
+   pública. Subir y extraer el ZIP en una carpeta temporal privada. Copiar la
+   carpeta `deca/` completa a la raíz del subdominio y sustituir el
+   `index.php` de esa raíz al final. El ZIP conserva las rutas de etiquetas
    y no incluye `config.php`, `.htaccess`, `php.ini` ni `links.json`.
 3. Crear `rotoformas-deca-private` como directorio hermano de la raíz del
    subdominio (permisos 0700). Crear dentro `config.php` (0600), propiedad
@@ -68,9 +72,16 @@ y [Resolución de 5 de junio de 2026](https://www.boe.es/eli/es/res/2026/06/05/(
    identidad de ejecución. Confirmar que Google facilita `Session.getActiveUser()`
    para empleados del dominio en esos despliegues y desde Google Sites. No se
    usa la identidad del propietario como sustituto.
-5. Emitir un envío de prueba claramente ficticio. Verificar en el sitio
-   publicado la aparición del menú con una cuenta corporativa y su ausencia
-   con una externa. Escanear ambos QR y comprobar que descargan el mismo PDF
+5. En el editor de Google Sites, abrir **Páginas** y crear una **Inserción de
+   página completa** llamada **DeCA**. Desde **Insertar → Por URL**, añadir la
+   URL corporativa del despliegue **Gestión** con `?modo=deca`. Ocultar el enlace
+   externo anterior en la navegación si existe y publicar el sitio. Este paso
+   se realiza en Google Sites. La PR versiona la aplicación y las instrucciones
+   de integración.
+6. Verificar que el menú lateral abre **DeCA** en la misma pestaña y que una
+   cuenta corporativa puede acceder al formulario y al historial. Comprobar
+   que una cuenta externa no puede abrir la herramienta. Emitir un envío de
+   prueba claramente ficticio. Escanear ambos QR y comprobar que descargan el mismo PDF
    directamente desde el subdominio en un móvil sin sesión. Verificar también
    un QR existente de etiqueta y la emisión de una corrección.
 
