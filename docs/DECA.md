@@ -1,12 +1,12 @@
 # DeCA en el MES Rotoformas
 
-La herramienta **DeCA · Transporte** aparece en el menú de Producción y en
-Pesaje para cuentas Google verificadas de `rotoformas.com`, una vez configurado
-el servicio. La misma comprobación se realiza al abrir `?modo=deca` y en cada
-operación. El formulario se abre en su propia página de Apps Script. Google Sites
-gestiona su barra lateral a nivel de sitio. Si el sitio admite lectores externos,
-utilizar el menú del MES que comprueba la sesión, sin añadir un enlace estático
-a la barra lateral común.
+**DeCA · Transporte** está en el menú lateral de Google Sites del MES y se
+abre en una pestaña nueva. Google Sites muestra la misma navegación a todos
+sus visitantes. El enlace abre la aplicación web de Gestión del MES, que
+requiere una cuenta Google verificada de `rotoformas.com`. Apps Script comprueba
+la identidad al abrir `?modo=deca` y en cada operación. La vista de Producción
+y trazabilidad no contiene otro enlace de menú a DeCA. El Pesaje abierto
+directamente con una cuenta corporativa conserva su acceso.
 
 El flujo emite un documento por envío de transporte público interior de mercancías,
 antes de que empiece el servicio. Incluye cargador contractual, transportista

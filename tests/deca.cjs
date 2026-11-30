@@ -59,9 +59,8 @@ assert.equal(route(), 'restricted');
 assert.equal(context.decaMenuUrl_(), '');
 assert.throws(() => context.listDeca(0), /aún no está configurado/);
 
-for (const file of ['LotsWebAppPage.html', 'PlantWeightPage.html']) {
-  assert.match(fs.readFileSync(file, 'utf8'), /decaMenuUrl_\(\); if \(decaLink\)/);
-}
+assert.doesNotMatch(fs.readFileSync('LotsWebAppPage.html', 'utf8'), /decaMenuUrl_|DeCA · Transporte/);
+assert.match(fs.readFileSync('PlantWeightPage.html', 'utf8'), /decaMenuUrl_\(\); if \(decaLink\)/);
 const tool = fs.readFileSync('DecaPage.html', 'utf8');
 new vm.Script(tool.match(/<script>([\s\S]+)<\/script>/)[1]);
 console.log('PASS: DeCA menu gate, direct route, protected RPCs, server identity, relay and form syntax.');

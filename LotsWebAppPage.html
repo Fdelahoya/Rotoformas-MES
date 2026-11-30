@@ -35,12 +35,9 @@
 }
 </style>
 <style>.warehouse-open{display:inline-block;color:#102a43;background:#fff;border:1px solid #dbe4ee;border-radius:9px;padding:10px 15px;font-weight:700;text-decoration:none}.warehouse-open:focus-visible{outline:3px solid #2563eb;outline-offset:2px}</style>
-  <style>.deca-menu-link{color:#fff;border:1px solid #ffffff60;border-radius:9px;padding:8px 12px;text-decoration:none;font-weight:700}.deca-menu-link:hover{text-decoration:underline}</style>
 </head>
 <body>
-  <header><h1>Rotoformas MES</h1><p>Producción y trazabilidad</p><nav><button id="navLots" class="active" onclick="showView('lots')">Lotes activos</button><button id="navSales" onclick="showView('sales')">Pedidos pendientes</button><button id="navOrders" onclick="showView('orders')">Órdenes de fabricación</button><button id="navTrace" onclick="showView('trace')">Trazabilidad</button><button id="navWarehouse" onclick="showView('warehouse')">Almacén de moldes</button><? var decaLink = decaMenuUrl_(); if (decaLink) { ?>
-    <a class="deca-menu-link" href="<?= decaLink ?>" target="_blank" rel="noopener">DeCA · Transporte</a>
-    <? } ?></nav></header>
+  <header><h1>Rotoformas MES</h1><p>Producción y trazabilidad</p><nav><button id="navLots" class="active" onclick="showView('lots')">Lotes activos</button><button id="navSales" onclick="showView('sales')">Pedidos pendientes</button><button id="navOrders" onclick="showView('orders')">Órdenes de fabricación</button><button id="navTrace" onclick="showView('trace')">Trazabilidad</button><button id="navWarehouse" onclick="showView('warehouse')">Almacén de moldes</button></nav></header>
   <main><div id="notice" class="notice"></div>
     <section id="lotsView" class="view"><p class="hint">Lotes globales para producción sin OF. Las órdenes de fabricación utilizan sus propios lotes, configurados en «Materias primas».</p><div class="toolbar"><div id="timestamp" class="timestamp">Cargando datos de Holded…</div><button id="refresh" class="secondary" onclick="loadLots()">Actualizar</button></div><div id="cards" class="cards"><div class="loading">Consultando productos y lotes…</div></div><section class="history"><h2>Últimos cambios</h2><div id="history" class="hint">Todavía no hay cambios registrados.</div></section></section>
     <section id="salesView" class="view" hidden><div class="toolbar"><div><h2 style="margin:0">Pedidos pendientes</h2><div id="salesTimestamp" class="timestamp">Propuestas de OF obtenidas de Holded</div></div><button class="secondary" onclick="loadSalesOrders()">Actualizar</button></div><div id="salesList" class="orders"><div class="loading">Cargando pedidos de venta…</div></div></section>
