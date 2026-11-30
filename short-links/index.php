@@ -38,6 +38,10 @@ try {
         }
         exit;
     }
+    if (is_string($path) && (strpos($path, '/deca/') === 0 || strpos($path, '/api/deca/') === 0)) {
+        require __DIR__ . '/deca/index.php';
+        routeDeca($config, $method, $path);
+    }
     $registry = new LotLinks($config);
     if ($path === '/api/links' && $method === 'POST') {
         $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';

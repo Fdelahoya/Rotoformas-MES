@@ -20,6 +20,8 @@ TARGET = 'https://script.google.com/macros/s/test-deployment/exec'
 
 
 class ServiceTests(unittest.TestCase):
+    php_options = ['-n']
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
@@ -33,7 +35,7 @@ class ServiceTests(unittest.TestCase):
             sock.bind(('127.0.0.1', 0))
             self.port = sock.getsockname()[1]
         self.process = subprocess.Popen(
-            [PHP, '-n', '-S', '127.0.0.1:' + str(self.port), 'index.php'],
+            [PHP, *self.php_options, '-S', '127.0.0.1:' + str(self.port), 'index.php'],
             cwd=self.public, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(70):
             try:

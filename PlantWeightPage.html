@@ -35,7 +35,11 @@
 </style>
 </head>
 <body>
-  <header><h1>Pesaje de piezas</h1><p>Control de peso bruto al salir del horno</p></header>
+  <header><h1>Pesaje de piezas</h1><p>Control de peso bruto al salir del horno</p>
+    <? var decaLink = decaMenuUrl_(); if (decaLink) { ?>
+    <nav aria-label="Herramientas del MES"><a style="color:inherit" href="<?= decaLink ?>" target="_blank" rel="noopener">DeCA · Transporte</a></nav>
+    <? } ?>
+  </header>
   <main>
     <div id="notice" class="notice"></div>
     <section class="panel events-panel" aria-labelledby="eventsHeading">

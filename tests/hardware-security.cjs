@@ -23,11 +23,16 @@ const all = fs.readdirSync('.').filter(f => f.endsWith('.gs')).map(f => fs.readF
 vm.runInContext(all,c);
 const intentionallyPublic = new Set(['doGet','doPost','onOpen','normalizarSoloFechaString','getPlantWeightOrders',
   'getPlantScaleWeight','recordPlantManufacturingPieceWeight','queuePlantLabelJob','getPlantLabelJobStatus']);
+const companyOnly = new Map([
+  ['issueDeca', 'const email = assertDecaAccount_();'],
+  ['listDeca', 'assertDecaAccount_();'],
+  ['getDeca', 'assertDecaAccount_();'],
+]);
 let guarded = 0;
 for(const match of all.matchAll(/^function (\w+)\([^\n]*\) \{\s*([^\n]*)/gm)) {
   const [,name,first] = match;
   if(name.endsWith('_') || intentionallyPublic.has(name)) continue;
-  assert.equal(first.trim(), 'assertLotsWebAppAccess_();', `${name} needs explicit authorization`);
+  assert.equal(first.trim(), companyOnly.get(name) || 'assertLotsWebAppAccess_();', `${name} needs explicit authorization`);
   assert.throws(() => c[name](), /Acceso restringido/, name);
   guarded++;
 }
