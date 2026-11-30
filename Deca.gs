@@ -1,4 +1,5 @@
 const DECA_HOST = 'https://qr.rotoformas.com';
+const DECA_CARRIER_PREFIX = 'DECA_CARRIER_';
 
 function isDecaAccount_(email) {
   return typeof email === 'string' && email === email.trim() && /^[^@\s]+@rotoformas\.com$/i.test(email);
@@ -26,7 +27,7 @@ function decaPage_(email) {
 function issueDeca(request) {
   const email = assertDecaAccount_();
   if (!request || typeof request !== 'object') throw new Error('Solicitud no válida.');
-  return callDeca_('issue', {
+  const result = callDeca_('issue', {
     requestId: request.requestId,
     previousId: request.previousId,
     changeReason: request.changeReason,
@@ -34,6 +35,38 @@ function issueDeca(request) {
     fields: request.fields,
     actor: email.toLowerCase(),
   });
+  try {
+    rememberDecaCarrier_(request.fields, result.id);
+    return {...result, carrierSaved: true};
+  } catch (_) {
+    // The PDF is already issued. A catalogue failure must not prompt a second issue.
+    return {...result, carrierSaved: false};
+  }
+}
+
+function listDecaCarriers() {
+  assertDecaAccount_();
+  const values = PropertiesService.getScriptProperties().getProperties();
+  return Object.keys(values).filter(key => key.startsWith(DECA_CARRIER_PREFIX)).map(key => {
+    const {name, nif} = JSON.parse(values[key]);
+    return {name, nif};
+  }).sort((a, b) => a.name.localeCompare(b.name, 'es') || a.nif.localeCompare(b.nif));
+}
+
+function rememberDecaCarrier_(fields, documentId) {
+  const name = fields.carrierName.replace(/[\p{Z}\s]+/gu, ' ').trim();
+  const nif = fields.carrierNif.replace(/[\p{Z}\s]+/gu, ' ').trim().toUpperCase();
+  const key = DECA_CARRIER_PREFIX + nif.replace(/[ -]/g, '');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const existing = properties.getProperty(key);
+    if (existing && JSON.parse(existing).documentId >= documentId) return;
+    properties.setProperty(key, JSON.stringify({name, nif, documentId}));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function listDeca(beforeId) {

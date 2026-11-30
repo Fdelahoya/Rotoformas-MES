@@ -18,6 +18,13 @@ También admite magnitud alternativa justificada, autorización especial de
 circulación cuando proceda, y observaciones. Se utiliza como documento de control
 administrativo. La herramienta no incorpora firma contractual.
 
+Tras emitir un DeCA, el MES añade el nombre y el NIF del transportista al
+desplegable **Transportistas guardados**. El catálogo es compartido por las
+cuentas autorizadas y usa el NIF para evitar duplicados. Al elegir un
+transportista se completan sus dos campos. El cargador, el vehículo y los datos
+del envío se introducen para cada documento. El catálogo empieza a llenarse
+con las emisiones posteriores a esta actualización.
+
 Cada emisión conserva en el alojamiento el PDF digital, su QR en SVG, los datos
 estructurados y el registro de fecha, hora y cuenta emisora. El PDF lleva el QR
 embebido y los metadatos de creación y modificación. El panel permite descargar

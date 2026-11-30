@@ -26,6 +26,7 @@ const intentionallyPublic = new Set(['doGet','doPost','onOpen','normalizarSoloFe
 const companyOnly = new Map([
   ['issueDeca', 'const email = assertDecaAccount_();'],
   ['listDeca', 'assertDecaAccount_();'],
+  ['listDecaCarriers', 'assertDecaAccount_();'],
   ['getDeca', 'assertDecaAccount_();'],
 ]);
 let guarded = 0;
