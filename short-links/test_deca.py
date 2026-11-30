@@ -1,5 +1,5 @@
 """DeCA HTTP integration with generated PDFs and synthetic shipment data."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from urllib.parse import urlsplit
 import json
@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import unittest
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 import test_service
 
@@ -41,7 +40,7 @@ class DecaTests(unittest.TestCase):
                 'destination': 'Prueba de expedición',
                 'goods': 'Piezas plásticas de ensayo',
                 'weightKg': '20,125',
-                'transportDate': (datetime.now(ZoneInfo('Europe/Madrid')).date() + timedelta(days=1)).isoformat(),
+                'transportDate': (datetime.now(timezone.utc).date() + timedelta(days=2)).isoformat(),
                 'plate': '1234 ABC',
                 'articulated': 'yes',
                 'trailerPlate': 'R1234ABC',
@@ -99,22 +98,23 @@ class DecaTests(unittest.TestCase):
         fields = self.shipment['fields']
         for key, value in (('loaderNif', ''), ('trailerPlate', ''), ('permit', ''), ('transportDate', '2026-02-30'),
                            ('weightKg', '0'), ('alternativeMeasure', '12 bultos')):
-            invalid = self.shipment | {'fields': fields | {key: value}}
+            invalid = {**self.shipment, 'fields': {**fields, key: value}}
             self.assertEqual(self.request(self.issue_path, invalid)[0], 400, key)
-        self.assertEqual(self.request(self.issue_path, self.shipment | {'beforeStart': False})[0], 400)
+        self.assertEqual(self.request(self.issue_path, {**self.shipment, 'beforeStart': False})[0], 400)
         first = self.api(self.issue_path, self.shipment)
         first_path = urlsplit(first['url']).path
         original = self.request(first_path, method='GET', token=None)[2]
-        correction = self.shipment | {
+        correction = {
+            **self.shipment,
             'previousId': first['id'], 'requestId': uuid4().hex, 'changeReason': 'Cambio de vehículo',
-            'beforeStart': False, 'fields': fields | {'plate': '5678 DEF'},
+            'beforeStart': False, 'fields': {**fields, 'plate': '5678 DEF'},
         }
         second = self.api(self.issue_path, correction)
         self.assertEqual(second['revision'], 2)
         self.assertNotEqual(second['url'], first['url'])
         self.assertEqual(self.request(first_path, method='GET', token=None)[2], original)
-        self.assertEqual(self.request(self.issue_path, correction | {'requestId': uuid4().hex})[0], 409)
-        self.assertEqual(self.request(self.issue_path, correction | {'changeReason': 'Otro motivo'})[0], 409)
+        self.assertEqual(self.request(self.issue_path, {**correction, 'requestId': uuid4().hex})[0], 409)
+        self.assertEqual(self.request(self.issue_path, {**correction, 'changeReason': 'Otro motivo'})[0], 409)
         history = self.api('/api/deca/list', {'beforeId': 0})['items']
         self.assertEqual([record['id'] for record in history], [second['id'], first['id']])
         self.assertTrue(history[1]['replaced'])
