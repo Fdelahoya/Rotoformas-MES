@@ -247,7 +247,7 @@
         (result.previousId ? ' · Sustituye al DeCA #' + result.previousId : '');
       byId('documentInfo').textContent = 'Emitido el ' + result.createdAt + version;
       byId('documentLink').value = result.url;
-      byId('pdfDownload').href = result.url;
+      byId('pdfDownload').href = result.url + '/download';
       if (qrObjectUrl) URL.revokeObjectURL(qrObjectUrl);
       qrObjectUrl = URL.createObjectURL(new Blob([result.qr], { type: 'image/svg+xml' }));
       byId('qrImage').src = qrObjectUrl;
