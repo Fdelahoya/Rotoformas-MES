@@ -34,8 +34,9 @@ en el historial, indicar el motivo y emitir la corrección. El sistema conserva
 el PDF anterior, crea una URL y un QR nuevos, e identifica en el historial qué
 documento ha sido sustituido. Entregar al conductor la última versión.
 
-La URL de inspección es aleatoria y descarga el PDF directamente, sin iniciar
-sesión. Quien reciba el enlace puede descargar ese PDF. Compartirlo por los
+La URL de inspección es aleatoria y entrega directamente el PDF, sin iniciar
+sesión. Los navegadores con visor PDF integrado pueden mostrarlo en la pestaña.
+El botón **Descargar PDF** del MES solicita el mismo archivo como descarga. Compartirlo por los
 canales habituales del transporte. Los enlaces no caducan automáticamente y el
 sistema no elimina documentos. Tanto el cargador contractual como el
 transportista efectivo deben conservar o poder descargar la documentación
@@ -88,10 +89,16 @@ y [Resolución de 5 de junio de 2026](https://www.boe.es/eli/es/res/2026/06/05/(
 6. Verificar que el menú lateral abre **DeCA** en la misma pestaña y que una
    cuenta corporativa puede acceder al formulario y al historial. Comprobar
    que una cuenta externa no puede abrir la herramienta. Emitir un envío de
-   prueba claramente ficticio. Escanear ambos QR y comprobar que descargan el mismo PDF
-   directamente desde el subdominio en un móvil sin sesión. Verificar también
+   prueba claramente ficticio. Escanear ambos QR y comprobar que entregan el mismo PDF
+   directamente desde el subdominio en un móvil sin sesión. Comprobar la vista en un
+   navegador con visor PDF integrado y la descarga desde el botón del MES. Verificar también
    un QR existente de etiqueta y la emisión de una corrección.
 
 Si se necesita desactivar nuevas emisiones, retirar `DECA_API_TOKEN` del
 proyecto Apps Script y dejar operativos el repositorio y la descarga de los
 PDF emitidos. El servicio de etiquetas conserva su credencial y sus registros.
+
+Para actualizar la visualización de los PDF en una instalación existente,
+sustituir primero `deca/index.php` en la raíz del subdominio. Después publicar
+`DecaPage.html` en el despliegue existente de Apps Script para actualizar el
+botón **Descargar PDF**. Los QR emitidos apuntan a la misma URL de siempre.
