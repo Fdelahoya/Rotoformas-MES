@@ -46,15 +46,16 @@ function routeDeca(array $config, string $method, string $path): void
     }
 
     if (in_array($method, ['GET', 'HEAD'], true)
-        && preg_match('~\A/deca/([0-9a-f]{48})\.pdf\z~', $path, $match)) {
+        && preg_match('~\A/deca/([0-9a-f]{48})\.pdf(/download)?\z~', $path, $match)) {
         require __DIR__ . '/store.php';
         $directory = dirname(__DIR__, 2) . '/rotoformas-deca-private';
         $pdf = is_file($directory . '/documents.sqlite3')
             ? (new DecaStore($directory, $config['public_base'], true))->download($match[1])
             : null;
         if ($pdf !== null) {
+            $disposition = isset($match[2]) ? 'attachment' : 'inline';
             header('Content-Type: application/pdf');
-            header('Content-Disposition: attachment; filename="DeCA.pdf"');
+            header('Content-Disposition: ' . $disposition . '; filename="DeCA.pdf"');
             header('Content-Length: ' . strlen($pdf));
             if ($method === 'GET') {
                 echo $pdf;
