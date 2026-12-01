@@ -409,14 +409,7 @@ function recordManufacturingPieceWeight_(input, actor) {
     const difference = actualWeight - theoreticalWeight;
     const deviationPercent = Math.abs(difference) / theoreticalWeight * 100;
     const result = classifyManufacturingWeight_(deviationPercent);
-    // La comprobación y el alta comparten el bloqueo: dos puestos no pueden superar el objetivo.
-    if (result === 'CONFORME' || result === 'ALERTA') {
-      const accepted = manufacturingAcceptedCount_(current, manufacturingAcceptedWeightTotals_(values));
-      if (accepted >= Math.max(0, numberOrZero_(current.targetQuantity))) {
-        throw new Error('Objetivo alcanzado para ' + current.sku + ': ya hay ' + current.targetQuantity +
-          ' piezas aceptadas. No se ha guardado otro pesaje aceptado.');
-      }
-    }
+    // Se permiten pesajes y etiquetas adicionales; el contador visible conserva su límite.
     const now = new Date();
     const user = safeStr_(actor) || "Pantalla producción";
     sheets.quality.appendRow([
