@@ -293,11 +293,13 @@ function getPremiumSalesOrderProposals() {
   const documents = holdedRequest_('get','/documents/salesorder?sort=created-desc');
   if (!Array.isArray(documents)) throw new Error('Holded no devolvió una lista válida de pedidos.');
   const proposals = [];
-  documents.filter(d=>Number(d.status)===0 && !importedOrders.has(safeStr_(d.id))).slice(0,50).forEach(summary=>{
+  documents.filter(d=>!importedOrders.has(safeStr_(d.id))).slice(0,50).forEach(summary=>{
     const detail = holdedRequest_('get','/documents/salesorder/'+encodeURIComponent(summary.id));
-    if (!detail || Number(detail.status)!==0) return;
-    const lines = buildSalesOrderManufacturingLines_(detail,catalog);
-    const excludedLines = salesOrderExcludedLines_(detail,catalog);
+    if (!detail || !safeStr_(detail.id)) return;
+    const pending = readSalesOrderPendingQuantities_(safeStr_(detail.id));
+    if (pending.total <= 0) return;
+    const lines = pendingSalesOrderManufacturingLines_(detail,catalog,pending);
+    const excludedLines = salesOrderExcludedLines_(detail,catalog).filter(line=>pending.bySku.get(normalizeKey_(line.sku)) > 0).map(line=>Object.assign({},line,{quantity:Math.min(line.quantity,pending.bySku.get(normalizeKey_(line.sku)))}));
     if ((!lines.length && !excludedLines.length) || lines.some(l=>l.salesOrderLineIds.some(id=>imported.has(id)))) return;
     proposals.push({salesOrderId:safeStr_(detail.id),salesOrderNumber:safeStr_(detail.docNumber || summary.docNumber),
       clientId:safeStr_(detail.contact),client:safeStr_(detail.contactName),lines,excludedLines,
