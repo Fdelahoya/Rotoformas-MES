@@ -64,6 +64,40 @@ function salesOrderExcludedLines_(detail, catalog) {
     .map(line=>({sku:safeStr_(line.sku),product:safeStr_(line.name),quantity:Number(line.units)}));
 }
 
+/** El estado comercial de Holded no determina las cantidades por fabricar. */
+function readSalesOrderPendingQuantities_(salesOrderId) {
+  const response = holdedV2Request_('get', '/sales-orders/' + encodeURIComponent(salesOrderId) + '/shipped-items');
+  if (!response || !Array.isArray(response.items)) {
+    throw new Error('Holded no devolvió las cantidades pendientes del pedido ' + salesOrderId + '.');
+  }
+  const bySku = new Map();
+  let total = 0;
+  response.items.forEach(item => {
+    const raw = item.pending;
+    if (raw === null || raw === undefined || safeStr_(raw) === '') {
+      throw new Error('Holded no informó de las unidades pendientes del pedido ' + salesOrderId + '.');
+    }
+    const quantity = Number(safeStr_(raw).replace(',', '.'));
+    if (!Number.isFinite(quantity) || quantity < 0) {
+      throw new Error('Cantidad pendiente no válida en el pedido ' + salesOrderId + '.');
+    }
+    const sku = normalizeKey_(item.sku);
+    bySku.set(sku, (bySku.get(sku) || 0) + quantity);
+    total += quantity;
+  });
+  return {bySku, total};
+}
+
+function pendingSalesOrderManufacturingLines_(detail, catalog, pending) {
+  return buildSalesOrderManufacturingLines_(detail, catalog).map(line => {
+    const key = normalizeKey_(line.sku);
+    if (!pending.bySku.has(key)) {
+      throw new Error('Holded no informó de las expediciones del SKU ' + line.sku + '.');
+    }
+    return Object.assign({}, line, {quantity: Math.min(line.quantity, pending.bySku.get(key))});
+  }).filter(line => line.quantity > 0);
+}
+
 /** Crea todas las referencias de un pedido con una única numeración de OF. */
 function createManufacturingOrderFromSalesOrder(input) {
   assertLotsWebAppAccess_();
@@ -71,12 +105,12 @@ function createManufacturingOrderFromSalesOrder(input) {
   const salesOrderId = safeStr_(data.salesOrderId);
   if (!salesOrderId) throw new Error('Selecciona un pedido de venta.');
   const detail = holdedRequest_('get', '/documents/salesorder/' + encodeURIComponent(salesOrderId));
-  if (!detail || safeStr_(detail.id) !== salesOrderId || Number(detail.status) !== 0) {
-    throw new Error('El pedido ya no está pendiente en Holded. Actualiza la lista.');
+  if (!detail || safeStr_(detail.id) !== salesOrderId) {
+    throw new Error('El pedido no está disponible en Holded. Actualiza la lista.');
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheets = ensureManufacturingOrderSheets_(ss);
-  const lines = buildSalesOrderManufacturingLines_(detail, readManufacturingOrderCatalog_(ss));
+  const lines = pendingSalesOrderManufacturingLines_(detail, readManufacturingOrderCatalog_(ss), readSalesOrderPendingQuantities_(salesOrderId));
   if (!lines.length) throw new Error('El pedido no contiene productos disponibles para fabricar con gestión por lotes.');
   if (!data.fingerprint || data.fingerprint !== salesOrderManufacturingFingerprint_(lines)) {
     throw new Error('Las piezas del pedido han cambiado. Actualiza los pedidos y revisa la OF antes de crearla.');
