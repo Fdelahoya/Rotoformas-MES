@@ -123,6 +123,26 @@ no cambió esos contenidos. No añadir V2/V3 al programa ni editar objetos
 desconocidos basándose solo en esos nombres. El usuario confirmó posteriormente
 que el enlace del QR visible coincidía con el de Zebra.
 
+## Zebra imprime, pero el QR no llega al láser
+
+Al ejecutar `activarZebraMES()` se baja la bandera del láser en Apps Script
+(`RPI_LASER_ENABLED=false`) y se queda desactivada. La Zebra puede seguir
+imprimiendo y los trabajos nuevos se quedan sin envío de QR a V1. La bandera
+`ENABLE_LASER=true` de la Raspberry también debe estar activa, pero no cambia
+la configuración de Apps Script.
+
+Para levantar la bandera, ejecuta `activarLaserV1MES()` desde
+[`ConfiguracionZebra.gs`](../ConfiguracionZebra.gs) en el editor de Apps Script
+con una cuenta autorizada. Zebra tiene que estar habilitada. Comprueba en el
+registro de ejecución que `RPI_LASER_ENABLED` figura como `true`. El cambio
+no requiere publicar otra versión.
+
+Comprueba que el QR se actualiza en el siguiente trabajo normal. Si vuelves
+a ejecutar `activarZebraMES()`, ejecuta después `activarLaserV1MES()` para
+dejar V1 habilitada. El marcado sigue siendo manual.
+
+Consulta la [configuración de equipos](EQUIPOS-OPERATIVOS-2026-11-05.md#configuración-verificada).
+
 ## Recuperar QR PRUEBA desde la pantalla
 
 Se borró accidentalmente la copia del diseño y dejó de figurar en la lista de
