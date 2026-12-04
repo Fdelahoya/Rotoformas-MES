@@ -35,7 +35,6 @@
   [hidden]{display:none!important}
   .saved-pickers{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
   .saved-pickers label{min-width:0}
-  .saved-pickers p{margin:4px 0 0;font-size:14px}
   @media(max-width:660px){.grid{grid-template-columns:1fr}#historyList li{align-items:flex-start}}
 </style>
 </head>
@@ -63,7 +62,6 @@
         <div>
           <label for="savedCarrier">Transportista y matrícula guardados</label>
           <select id="savedCarrier" disabled><option value="">Cargando datos…</option></select>
-          <p id="carrierStatus" class="muted" role="status"></p>
         </div>
       </div>
       <fieldset class="grid"><legend>Cargador contractual</legend>
@@ -121,9 +119,6 @@
   const control = name => form.elements.namedItem(name);
   const fields = Array.from(form.querySelectorAll('fieldset [name], [name="notes"]'));
   const carrierPicker = byId('savedCarrier');
-  const carrierStatus = byId('carrierStatus');
-  let carriers = [];
-  let carrierRequest = 0;
   let previousId = 0;
   let pending = false;
   let lastRequest;
@@ -177,36 +172,15 @@
     }
     if (vehicles.length) carrierPicker.append(vehicleGroup);
 
-    const carrierGroup = document.createElement('optgroup');
-    carrierGroup.label = 'Transportistas · introducir matrícula';
-    for (const carrier of carriers) {
-      carrierGroup.append(new Option(carrier.name + ' · ' + carrier.nif, 'carrier:' + carrier.nif));
-    }
-    if (carriers.length) carrierPicker.append(carrierGroup);
     carrierPicker.value = Array.from(carrierPicker.options).some(option => option.value === selected) ? selected : '';
-    carrierPicker.disabled = !vehicles.length && !carriers.length;
-  }
-
-  function loadCarriers() {
-    const sequence = ++carrierRequest;
-    google.script.run.withSuccessHandler(records => {
-      if (sequence !== carrierRequest) return;
-      carriers = records;
-      renderTransportPicker();
-      carrierStatus.textContent = '';
-    }).withFailureHandler(() => {
-      if (sequence !== carrierRequest) return;
-      renderTransportPicker();
-      carrierStatus.textContent = 'No se pudieron cargar los transportistas. Puedes introducirlos a mano.';
-    }).listDecaCarriers();
+    carrierPicker.disabled = !vehicles.length;
   }
 
   carrierPicker.addEventListener('change', () => {
     const selected = carrierPicker.value;
     const vehicle = reusableData.vehicles.find(record => 'vehicle:' + record.key === selected);
-    const carrier = carriers.find(record => 'carrier:' + record.nif === selected);
-    control('carrierName').value = vehicle?.carrierName ?? carrier?.name ?? '';
-    control('carrierNif').value = vehicle?.carrierNif ?? carrier?.nif ?? '';
+    control('carrierName').value = vehicle?.carrierName ?? '';
+    control('carrierNif').value = vehicle?.carrierNif ?? '';
     control('plate').value = vehicle?.plate ?? '';
     control('trailerPlate').value = vehicle?.trailerPlate ?? '';
     control('articulated').value = vehicle?.articulated ?? '';
@@ -253,7 +227,6 @@
         result.carrierSaved === false || result.reusableSaved === false);
       showDocument(result.id, true);
       loadHistory(0);
-      loadCarriers();
       loadReusable();
     }).withFailureHandler(error => {
       setPending(false);
@@ -377,7 +350,6 @@
   byId('refreshHistory').addEventListener('click', () => loadHistory(0));
   byId('moreHistory').addEventListener('click', () => loadHistory(next));
   loadHistory(0);
-  loadCarriers();
   loadReusable();
 </script>
 </body>
