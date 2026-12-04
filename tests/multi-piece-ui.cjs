@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 function ui(file){
   const html=fs.readFileSync(file,'utf8');
   const code=html.match(/<script>\s*([\s\S]*)<\/script>/)[1].replace(/<\?!= JSON.stringify\(initialTraceabilityReference\) \?>/,'""');
-  const elements={};const el=id=>elements[id]||(elements[id]={value:'',textContent:'',innerHTML:'',style:{},classList:{toggle(){}},focus(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false},reset(){}});
+  const elements={};const el=id=>elements[id]||(elements[id]={value:'',textContent:'',innerHTML:'',style:{},setAttribute(){},classList:{toggle(){}},focus(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false},reset(){}});
   let captured=[];const runner=new Proxy({withSuccessHandler(fn){this.success=fn;return this},withFailureHandler(fn){this.failure=fn;return this}},{get(t,k){return k in t?t[k]:(...args)=>captured.push({method:k,args})}});
   const c=vm.createContext({document:{getElementById:el},google:{script:{run:runner}},Intl,Date,Map,JSON,setTimeout(){},scrollTo(){},window:{scrollTo(){}}});vm.runInContext(code,c);return {c,el,runner,captured};
 }
@@ -46,3 +46,39 @@ console.log('PASS: per-line readiness, blocked dialog entry, ready siblings and 
 ({c,el,runner,captured}=ui('LotsWebAppPage.html'));c.fixture={orders:fixture,summary:{open:2,closed:0,total:2}};el('orderStatus').value='ABIERTA';vm.runInContext('ordersData=fixture;orderPigmentData={order:fixture.orders[0]}',c);el('pigmentMode').value='OFF';el('peProduct').value='PE';el('peLot').value='A';c.saveOrderPigment();assert.equal(el('savePigmentButton').textContent,'Guardando…');const calls=captured.length;c.saveOrderPigment();assert.equal(captured.length,calls);runner.success({order:{...fixture[0],materials:{ready:true,pe:{sku:'PE NATURAL',lot:'A'}}}});assert.match(el('ordersList').innerHTML,/Preparación: 2 de 2 líneas listas/);assert.equal(captured.length,calls);assert.match(el('notice').textContent,/Materias primas guardadas/);console.log('PASS: save feedback, duplicate submit guard and targeted merge without catalog reload.');
 
 fixture[0].instructions='2 azules + 1 blanco\n<texto>';({c,el}=ui('PlantWeightPage.html'));c.fixture={orders:fixture};vm.runInContext('data=fixture;render()',c);assert.match(el('orders').innerHTML,/Indicaciones de fabricación/);assert.match(el('orders').innerHTML,/2 azules \+ 1 blanco/);assert.match(el('orders').innerHTML,/&lt;texto&gt;/);assert.equal((el('orders').innerHTML.match(/Indicaciones de fabricación/g)||[]).length,1);console.log('PASS: manufacturing instructions visible per line, escaped and omitted when absent.');
+
+({c,el,runner,captured}=ui('LotsWebAppPage.html'));
+const source=(lineId,description,quantity)=>({lineId,sku:'TANQUE-1200',product:'Depósito',description,quantity,orderedQuantity:quantity,canHide:true});
+const pendingFixture={generatedAt:'08:56',proposals:[
+  {salesOrderId:'ORDER-A',salesOrderNumber:'SO123',client:'Cliente ficticio',fingerprint:'rev1',
+    canCreate:true,sourceLines:[source('A','Verde',1),source('B','Blanco',5),source('C','Amarillo <especial>',5)],hiddenLines:[],
+    lines:[{sku:'TANQUE-1200',quantity:11,description:'1 Verde / 5 Blanco / 5 Amarillo'}],
+    excludedLines:[{sku:'PORTES',quantity:1}]},
+  {salesOrderId:'ORDER-B',salesOrderNumber:'SO124',client:'Cliente ficticio',canCreate:false,sourceLines:[],hiddenLines:[source('D','Azul',3)],lines:[]}
+]};
+el('salesView').hidden=true;c.showView('sales');assert.equal(captured.at(-1).method,'getPremiumSalesOrderProposals');
+const stale=runner.success;c.loadSalesOrders();runner.success(pendingFixture);
+stale({generatedAt:'08:00',proposals:[]});assert.match(el('salesTimestamp').textContent,/08:56/);
+let pendingMarkup=el('salesList').innerHTML;
+assert.match(pendingMarkup,/Verde/);assert.match(pendingMarkup,/Blanco/);assert.match(pendingMarkup,/Amarillo &lt;especial&gt;/);
+assert.equal((pendingMarkup.match(/<li>/g)||[]).length,3);assert.doesNotMatch(pendingMarkup,/SO124|PORTES|<especial>/);
+checkHandlers(pendingMarkup);
+c.openProposalForm(0);
+assert.match(el('salesCreateLines').innerHTML,/11 uds/);
+assert.doesNotMatch(el('salesCreateLines').innerHTML,/PORTES/);
+c.setSalesLineVisibility(0,1,true);assert.equal(captured.at(-1).method,'setPendingSalesOrderLineHidden');
+assert.equal(JSON.stringify(captured.at(-1).args[0]),JSON.stringify({salesOrderId:'ORDER-A',lineId:'B',hidden:true}));
+runner.success();assert.equal(captured.at(-1).method,'getPremiumSalesOrderProposals');
+const afterHide={...pendingFixture,proposals:[{...pendingFixture.proposals[0],fingerprint:'rev2',sourceLines:[source('A','Verde',1),source('C','Amarillo <especial>',5)],hiddenLines:[source('B','Blanco',5)],lines:[{sku:'TANQUE-1200',quantity:6}]},pendingFixture.proposals[1]]};
+runner.success(afterHide);
+const beforeSubmit=captured.length;c.saveSalesOrder({preventDefault(){}});
+assert.equal(captured.length,beforeSubmit,'stale dialog must not submit');
+assert.doesNotMatch(el('salesList').innerHTML,/Blanco|SO124/);
+el('salesHiddenToggle').checked=true;c.toggleHiddenSalesOrders();
+assert.match(el('salesList').innerHTML,/Blanco/);assert.match(el('salesList').innerHTML,/SO124/);
+assert.match(el('salesList').innerHTML,/Restaurar/);
+c.setSalesLineVisibility(1,0,false);
+assert.equal(JSON.stringify(captured.at(-1).args[0]),JSON.stringify({salesOrderId:'ORDER-B',lineId:'D',hidden:false}));
+runner.success();runner.success(pendingFixture);
+c.showView('lots');const oldCalls=captured.length;c.showView('sales');assert.equal(captured.length,oldCalls+1,'re-entering sales loads fresh data');
+console.log('PASS: pending sales source lines, reversible per-line visibility, latest refresh wins, no non-lot markup, and obsolete OF dialog cannot submit.');
