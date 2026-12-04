@@ -99,6 +99,7 @@ function withManufacturingAcceptedCounts_(orders, qualitySheet) {
     const produced = Math.min(target, accepted);
     return Object.assign({}, order, {
       acceptedWeightQuantity: accepted,
+      excessQuantity: Math.max(0, accepted - target),
       producedQuantity: produced,
       pendingQuantity: Math.max(0, target - produced),
       progress: target > 0 ? Math.min(100, Math.round(produced / target * 1000) / 10) : 0
@@ -387,6 +388,7 @@ function getPlantWeightOrders() {
       finishedLot: order.finishedLot,
       targetQuantity: order.targetQuantity,
       producedQuantity: order.producedQuantity,
+      excessQuantity: order.excessQuantity,
       theoreticalWeight: readManufacturingTheoreticalWeight_(ss, order.sku),
       quality: {measured: getManufacturingQualityData_(sheets.quality, order).measured}
     }));
@@ -439,14 +441,7 @@ function recordManufacturingPieceWeight_(input, actor) {
     const difference = actualWeight - theoreticalWeight;
     const deviationPercent = Math.abs(difference) / theoreticalWeight * 100;
     const result = classifyManufacturingWeight_(deviationPercent);
-    // La comprobación y el alta comparten el bloqueo: dos puestos no pueden superar el objetivo.
-    if (result === 'CONFORME' || result === 'ALERTA') {
-      const accepted = manufacturingAcceptedCount_(current, manufacturingAcceptedWeightTotals_(values));
-      if (accepted >= Math.max(0, numberOrZero_(current.targetQuantity))) {
-        throw new Error('Objetivo alcanzado para ' + current.sku + ': ya hay ' + current.targetQuantity +
-          ' piezas aceptadas. No se ha guardado otro pesaje aceptado.');
-      }
-    }
+    // Se permiten pesajes y etiquetas adicionales; el contador visible conserva su límite.
     const now = new Date();
     const user = safeStr_(actor) || "Pantalla producción";
     sheets.quality.appendRow([
