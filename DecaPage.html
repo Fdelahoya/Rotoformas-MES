@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>DeCA · Rotoformas MES</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f7fa;color:#172b42;font:16px/1.45 Arial,sans-serif}
+  header{background:#1c1c1c;color:#fff;padding:22px max(18px,calc((100% - 1000px)/2))}
+  header p{margin:0;font-size:14px;color:#ddd}
+  h1{margin:4px 0 0;font-size:28px}
+  h2{margin:0 0 14px;font-size:22px}
+  main{max-width:1036px;margin:auto;padding:20px 18px 48px}
+  section{margin-bottom:16px;padding:18px;background:white;border:1px solid #d5e1ee;border-radius:12px}
+  fieldset{margin:0 0 16px;padding:12px;border:1px solid #d5e1ee;border-radius:8px}
+  legend{font-weight:700;padding:0 6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .wide{grid-column:1/-1}
+  label{display:block;font-weight:600}
+  input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #9cafc4;border-radius:6px;font:inherit;color:inherit}
+  input[type=checkbox]{margin-right:8px}
+  small{font-weight:400;color:#4d6078}
+  button,.action{display:inline-block;font:inherit;font-weight:700;cursor:pointer;border:1px solid #b4c3d3;border-radius:7px;background:white;color:#153251;padding:8px 13px;text-decoration:none}
+  .primary{background:#245de3;color:white;border-color:#245de3}
+  button:disabled{opacity:.6;cursor:wait}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  #status{padding:0 2px;color:#172b42}
+  #status.error{color:#a1162b}
+  #document img{width:168px;height:168px;display:block}
+  #documentLink{width:100%}
+  #historyList{padding:0;list-style:none}
+  #historyList li{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid #d5e1ee;padding:10px 0}
+  #historyList button{flex:none}
+  .muted{color:#4d6078}
+  [hidden]{display:none!important}
+  .saved-pickers{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+  .saved-pickers label{min-width:0}
+  @media(max-width:660px){.grid{grid-template-columns:1fr}#historyList li{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><p>Rotoformas MES</p><h1>DeCA · Transporte de mercancías</h1></header>
+<main>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="document" aria-labelledby="documentTitle" hidden>
+    <h2 id="documentTitle"></h2>
+    <p id="documentInfo"></p>
+    <img id="qrImage" alt="QR de descarga del documento DeCA">
+    <label for="documentLink">Enlace del PDF para el conductor</label>
+    <input id="documentLink" readonly>
+    <div class="actions">
+      <a id="pdfDownload" class="action primary" target="_blank" rel="noopener noreferrer">Descargar PDF</a>
+      <a id="qrDownload" class="action" download="QR-DeCA.svg">Descargar QR</a>
+      <button id="amend" type="button">Emitir corrección</button>
+    </div>
+  </section>
+  <section aria-labelledby="formTitle">
+    <form id="decaForm">
+      <h2 id="formTitle" tabindex="-1">Nuevo DeCA</h2>
+      <div class="grid saved-pickers">
+        <label>Cargador contractual guardado<select id="savedLoader" disabled><option value="">Cargando cargadores…</option></select></label>
+        <div>
+          <label for="savedCarrier">Transportista y matrícula guardados</label>
+          <select id="savedCarrier" disabled><option value="">Cargando datos…</option></select>
+        </div>
+      </div>
+      <fieldset class="grid"><legend>Cargador contractual</legend>
+        <label>Nombre o razón social<input name="loaderName" maxlength="180" required></label>
+        <label>NIF<input name="loaderNif" maxlength="24" required></label>
+        <label class="wide">Domicilio<input name="loaderAddress" maxlength="300" required></label>
+      </fieldset>
+      <fieldset class="grid"><legend>Transportista efectivo</legend>
+        <label>Nombre o razón social<input name="carrierName" maxlength="180" required></label>
+        <label>NIF<input name="carrierNif" maxlength="24" required></label>
+      </fieldset>
+      <fieldset class="grid"><legend>Envío</legend>
+        <label>Lugar de origen<input name="origin" maxlength="300" required></label>
+        <label>Lugar de destino<input name="destination" maxlength="300" required></label>
+        <label class="wide">Naturaleza de la mercancía<textarea name="goods" rows="2" maxlength="500" required></textarea></label>
+        <label>Fecha del transporte<input name="transportDate" type="date" required></label>
+        <label id="weightField">Peso (kg)<input name="weightKg" inputmode="decimal" maxlength="18" required></label>
+        <label class="wide"><input type="checkbox" id="useAlternative">El peso exacto es difícil de determinar</label>
+        <label id="alternativeField" class="wide" hidden>Magnitud alternativa y motivo <small>Por ejemplo, número de bultos y por qué se usa esta medida.</small>
+          <input name="alternativeMeasure" maxlength="350" disabled>
+        </label>
+      </fieldset>
+      <fieldset class="grid"><legend>Vehículo</legend>
+        <label>Matrícula del vehículo o tractora<input name="plate" maxlength="24" required></label>
+        <label>¿Conjunto articulado?<select name="articulated" required><option value="">Selecciona</option><option value="no">No</option><option value="yes">Sí</option></select></label>
+        <label id="trailerField" class="wide" hidden>Matrícula del remolque o semirremolque<input name="trailerPlate" maxlength="24" disabled></label>
+        <label>¿Requiere autorización especial de circulación?<select name="specialPermit" required><option value="">Selecciona</option><option value="no">No</option><option value="yes">Sí</option></select></label>
+        <label id="permitField" hidden>Identificación de la autorización<input name="permit" maxlength="150" disabled></label>
+      </fieldset>
+      <label>Observaciones y reservas <small>Cuando lo soliciten las partes.</small><textarea name="notes" rows="2" maxlength="700"></textarea></label>
+      <label id="reasonField" hidden>Motivo del cambio<textarea name="changeReason" rows="2" maxlength="500" disabled></textarea></label>
+      <label id="beforeField"><input type="checkbox" name="beforeStart" required>Confirmo que el servicio de transporte aún no ha comenzado.</label>
+      <div class="actions">
+        <button id="saveReusable" type="button">Guardar cargador y matrículas</button>
+        <button id="saveVehicle" type="button">Guardar matrícula del vehículo</button>
+        <button class="primary" id="issue" type="submit">Emitir PDF y QR</button>
+        <button id="cancelAmend" type="button" hidden>Cancelar corrección</button>
+      </div>
+      <p id="reusableStatus" class="muted" role="status"></p>
+    </form>
+  </section>
+  <section aria-labelledby="historyTitle">
+    <h2 id="historyTitle">DeCA emitidos</h2>
+    <p id="historyStatus" class="muted" role="status"></p>
+    <ul id="historyList"></ul>
+    <div class="actions">
+      <button type="button" id="refreshHistory">Actualizar historial</button>
+      <button type="button" id="moreHistory" hidden>Ver más</button>
+    </div>
+  </section>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const form = byId('decaForm');
+  const control = name => form.elements.namedItem(name);
+  const fields = Array.from(form.querySelectorAll('fieldset [name], [name="notes"]'));
+  const carrierPicker = byId('savedCarrier');
+  let previousId = 0;
+  let pending = false;
+  let lastRequest;
+  let next = 0;
+  let detail;
+  let detailRequest = 0;
+  let historyRequest = 0;
+  let qrObjectUrl;
+
+  function status(message, error = false) {
+    byId('status').textContent = message;
+    byId('status').classList.toggle('error', error);
+  }
+
+  function enable(group, name, enabled) {
+    byId(group).hidden = !enabled;
+    control(name).disabled = !enabled;
+    control(name).required = enabled;
+  }
+
+  function syncForm() {
+    const alternative = byId('useAlternative').checked;
+    enable('weightField', 'weightKg', !alternative);
+    enable('alternativeField', 'alternativeMeasure', alternative);
+    enable('trailerField', 'trailerPlate', control('articulated').value === 'yes');
+    enable('permitField', 'permit', control('specialPermit').value === 'yes');
+    enable('reasonField', 'changeReason', previousId !== 0);
+    enable('beforeField', 'beforeStart', previousId === 0);
+    byId('cancelAmend').hidden = previousId === 0;
+    byId('formTitle').textContent = previousId ? 'Corregir DeCA #' + previousId : 'Nuevo DeCA';
+    byId('issue').textContent = previousId ? 'Emitir nueva versión' : 'Emitir PDF y QR';
+  }
+
+  function resetForm() {
+    previousId = 0;
+    form.reset();
+    syncForm();
+  }
+
+  function renderTransportPicker() {
+    const selected = carrierPicker.value;
+    const vehicles = reusableData.vehicles;
+    carrierPicker.replaceChildren(new Option('Introducir datos manualmente', ''));
+
+    const vehicleGroup = document.createElement('optgroup');
+    vehicleGroup.label = 'Vehículos guardados';
+    for (const vehicle of vehicles) {
+      const plates = [vehicle.plate, vehicle.trailerPlate].filter(Boolean).join(' / ');
+      const carrier = vehicle.carrierName || vehicle.carrierNif || 'Sin transportista asociado';
+      vehicleGroup.append(new Option(carrier + ' · ' + plates, 'vehicle:' + vehicle.key));
+    }
+    if (vehicles.length) carrierPicker.append(vehicleGroup);
+
+    carrierPicker.value = Array.from(carrierPicker.options).some(option => option.value === selected) ? selected : '';
+    carrierPicker.disabled = !vehicles.length;
+  }
+
+  carrierPicker.addEventListener('change', () => {
+    const selected = carrierPicker.value;
+    const vehicle = reusableData.vehicles.find(record => 'vehicle:' + record.key === selected);
+    control('carrierName').value = vehicle?.carrierName ?? '';
+    control('carrierNif').value = vehicle?.carrierNif ?? '';
+    control('plate').value = vehicle?.plate ?? '';
+    control('trailerPlate').value = vehicle?.trailerPlate ?? '';
+    control('articulated').value = vehicle?.articulated ?? '';
+    syncForm();
+  });
+  for (const name of ['carrierName', 'carrierNif', 'plate', 'trailerPlate']) {
+    control(name).addEventListener('input', () => { carrierPicker.value = ''; });
+  }
+  control('articulated').addEventListener('change', () => { carrierPicker.value = ''; });
+
+  function setPending(value) {
+    pending = value;
+    form.inert = value;
+    byId('issue').disabled = value;
+    byId('amend').disabled = value;
+  }
+
+  form.addEventListener('change', syncForm);
+  byId('cancelAmend').addEventListener('click', resetForm);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (pending) return;
+    const request = {
+      previousId,
+      changeReason: previousId ? control('changeReason').value.trim() : '',
+      beforeStart: !previousId && control('beforeStart').checked,
+      fields: Object.fromEntries(fields.map(input => [input.name, input.disabled ? '' : input.value.trim()])),
+    };
+    const payload = JSON.stringify(request);
+    if (!lastRequest || payload !== lastRequest.payload) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      lastRequest = { payload, id: Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('') };
+    }
+    request.requestId = lastRequest.id;
+    setPending(true);
+    status('Generando y guardando el PDF…');
+    google.script.run.withSuccessHandler(result => {
+      setPending(false);
+      lastRequest = null;
+      resetForm();
+      status('DeCA emitido. Entrega esta versión del PDF con su QR al conductor.' +
+        (result.carrierSaved === false ? ' El transportista no se ha podido guardar en el desplegable.' : '') +
+        (result.reusableSaved === false ? ' No se han podido guardar el cargador y las matrículas para reutilizarlos.' : ''),
+        result.carrierSaved === false || result.reusableSaved === false);
+      showDocument(result.id, true);
+      loadHistory(0);
+      loadReusable();
+    }).withFailureHandler(error => {
+      setPending(false);
+      status(error.message || 'No se pudo emitir el DeCA. Puedes reintentar la misma solicitud.', true);
+      byId('status').scrollIntoView();
+    }).issueDeca(request);
+  });
+
+  function showDocument(id, issued = false) {
+    const sequence = ++detailRequest;
+    if (!issued) status('Cargando documento…');
+    google.script.run.withSuccessHandler(result => {
+      if (sequence !== detailRequest) return;
+      if (!/^https:\/\/qr\.rotoformas\.com\/deca\/[a-f0-9]{48}\.pdf$/.test(result.url)) {
+        status('El enlace de descarga recibido no es válido.', true);
+        return;
+      }
+      detail = result;
+      byId('documentTitle').textContent = 'DeCA #' + result.id + ' · Versión ' + result.revision;
+      const version = result.replaced ? ' · Sustituido. Consulta la versión vigente para el conductor.' :
+        (result.previousId ? ' · Sustituye al DeCA #' + result.previousId : '');
+      byId('documentInfo').textContent = 'Emitido el ' + result.createdAt + version;
+      byId('documentLink').value = result.url;
+      byId('pdfDownload').href = result.url + '/download';
+      if (qrObjectUrl) URL.revokeObjectURL(qrObjectUrl);
+      qrObjectUrl = URL.createObjectURL(new Blob([result.qr], { type: 'image/svg+xml' }));
+      byId('qrImage').src = qrObjectUrl;
+      byId('qrDownload').href = qrObjectUrl;
+      byId('amend').hidden = result.replaced;
+      byId('document').hidden = false;
+      if (!issued) status('');
+      byId('document').scrollIntoView();
+    }).withFailureHandler(error => {
+      if (sequence !== detailRequest) return;
+      status((issued ? 'DeCA emitido. Puedes abrirlo desde el historial. ' : '') + error.message, true);
+    }).getDeca(id);
+  }
+
+  byId('amend').addEventListener('click', () => {
+    if (!detail || detail.replaced || pending) return;
+    resetForm();
+    previousId = detail.id;
+    for (const field of fields) field.value = detail.fields[field.name] || '';
+    byId('useAlternative').checked = Boolean(detail.fields.alternativeMeasure);
+    control('articulated').value = detail.fields.trailerPlate ? 'yes' : 'no';
+    control('specialPermit').value = detail.fields.permit ? 'yes' : 'no';
+    syncForm();
+    byId('formTitle').focus();
+  });
+
+  function loadHistory(before) {
+    const sequence = ++historyRequest;
+    byId('refreshHistory').disabled = true;
+    byId('moreHistory').disabled = true;
+    byId('historyStatus').textContent = 'Cargando…';
+    google.script.run.withSuccessHandler(result => {
+      if (sequence !== historyRequest) return;
+      const list = byId('historyList');
+      if (!before) list.replaceChildren();
+      for (const record of result.items) {
+        const item = document.createElement('li');
+        const description = document.createElement('span');
+        description.textContent = '#' + record.id + ' · ' + record.transportDate.split('-').reverse().join('/') +
+          ' · ' + record.destination + ' · ' + record.plate + ' · v' + record.revision +
+          (record.replaced ? ' · Sustituido' : '');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = 'Abrir';
+        open.setAttribute('aria-label', 'Abrir DeCA ' + record.id);
+        open.addEventListener('click', () => showDocument(record.id));
+        item.append(description, open);
+        list.append(item);
+      }
+      next = result.next;
+      byId('historyStatus').textContent = list.children.length ? '' : 'Todavía no hay documentos emitidos.';
+      byId('refreshHistory').disabled = false;
+      byId('moreHistory').disabled = false;
+      byId('moreHistory').hidden = !next;
+    }).withFailureHandler(error => {
+      if (sequence !== historyRequest) return;
+      byId('historyStatus').textContent = error.message;
+      byId('refreshHistory').disabled = false;
+      byId('moreHistory').disabled = false;
+    }).listDeca(before);
+  }
+
+
+  let reusableData={loaders:[],vehicles:[]};
+  let reusableRequest=0;
+  function applyLoader(record){if(!record)return;control('loaderName').value=record.name;control('loaderNif').value=record.nif;control('loaderAddress').value=record.address;}
+  function renderReusable(records) {
+    reusableData = records;
+    const picker = byId('savedLoader');
+    const selected = picker.value;
+    picker.replaceChildren(new Option('Nuevo cargador', ''));
+    for (const loader of records.loaders) {
+      picker.add(new Option(loader.name + ' · ' + loader.nif, loader.key));
+    }
+    picker.value = records.loaders.some(loader => loader.key === selected) ? selected : '';
+    picker.disabled = !records.loaders.length;
+    if (!previousId && !control('loaderName').value && records.loaders.length === 1) {
+      applyLoader(records.loaders[0]);
+      picker.value = records.loaders[0].key;
+    }
+    renderTransportPicker();
+    byId('reusableStatus').textContent = '';
+  }
+  function loadReusable(){const seq=++reusableRequest;google.script.run.withSuccessHandler(records=>{if(seq===reusableRequest)renderReusable(records);}).withFailureHandler(()=>{if(seq===reusableRequest)byId('reusableStatus').textContent='No se pudieron cargar los datos guardados. Puedes rellenarlos a mano.';}).listDecaReusableData();}
+  byId('savedLoader').addEventListener('change',()=>{const r=reusableData.loaders.find(r=>r.key===byId('savedLoader').value);if(r)applyLoader(r);});
+  for(const name of ['loaderName','loaderNif','loaderAddress'])control(name).addEventListener('input',()=>{byId('savedLoader').value='';});
+  function saveReusable(vehicleOnly) {
+    if(pending)return;
+    const data=Object.fromEntries(fields.map(input=>[input.name,input.disabled?'':input.value.trim()]));
+    setPending(true);byId('reusableStatus').textContent=vehicleOnly ? 'Guardando matrícula…' : 'Guardando cargador y matrículas…';
+    ++reusableRequest;
+    google.script.run.withSuccessHandler(records=>{setPending(false);renderReusable(records);byId('reusableStatus').textContent=vehicleOnly ? 'Matrícula guardada para próximos DeCA.' : 'Cargador y matrículas guardados para próximos DeCA.';}).withFailureHandler(error=>{setPending(false);byId('reusableStatus').textContent=error.message||'No se pudieron guardar los datos.';}).saveDecaReusableData(data, vehicleOnly);
+  }
+  byId('saveReusable').addEventListener('click', () => saveReusable(false));
+  byId('saveVehicle').addEventListener('click', () => saveReusable(true));
+
+  byId('refreshHistory').addEventListener('click', () => loadHistory(0));
+  byId('moreHistory').addEventListener('click', () => loadHistory(next));
+  loadHistory(0);
+  loadReusable();
+</script>
+</body>
+</html>

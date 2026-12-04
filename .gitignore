@@ -17,3 +17,4 @@ short-links/rotoformas-qr-private/
 **/mes-properties.json
 **/__pycache__/
 *.pyc
+short-links/deca/vendor/

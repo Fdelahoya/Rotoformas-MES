@@ -21,6 +21,7 @@ const LOTS_APP = {
 function doGet(e) {
   const mode = safeStr_(e && e.parameter && e.parameter.modo).toLowerCase();
   const email = safeStr_(Session.getActiveUser().getEmail()).toLowerCase();
+  if (mode === "deca") return decaPage_(email);
   const reference = traceabilityReference_(e);
   if (mode === "config-qr") {
     assertLotsWebAppAccess_();
