@@ -18,9 +18,14 @@ cancela las respuestas pendientes. El guardado del pesaje no se reintenta.
 Verificado con 28 pruebas Python de puente y tres suites Node de lectura/UI;
 se comprueba sintaxis Python 3.7. La reapertura, los fallos de apertura y los
 equipos se simulan: no se ha verificado recuperación física del endpoint FTDI.
-Estos cambios de repositorio requieren instalar el programa en Raspberry y
-publicar PlantWeightPage.html en el despliegue existente de planta. No constan
-todavía esas dos operaciones ni una validación de producción para este cambio.
+Instalación Raspberry confirmada por Mauro el 04/12/2026: se sustituyó solo
+la clase ScaleReader y se añadieron sus constantes, conservando el resto de la
+versión instalada y una copia de seguridad. El servicio se reinició y abrió el
+puerto a 9600/7O1. Mauro confirmó lectura local y recepción del peso al pulsar
+Pesar en Producción. Sigue pendiente observar la recuperación automática ante
+un nuevo bloqueo real; la lectura correcta no demuestra esa recuperación.
+La ampliación a 10 consultas sin contador está implementada en esta rama;
+no consta todavía su publicación en el despliegue existente de Apps Script.
 
 Almacén de moldes, 26/11/2026: se conserva en el repositorio la herramienta
 independiente de Apps Script, integrada en el menú del MES y publicada también
