@@ -18,8 +18,13 @@ for(const [weight,expectedResult,piece,accepted] of [[100,'CONFORME',2,2],[104,'
  const counted=ctx.withManufacturingAcceptedCounts_([order],quality)[0];
  assert.equal(counted.producedQuantity,1,'visible count remains at target');
  assert.equal(counted.acceptedWeightQuantity,accepted,'history retains every accepted weighing');
+ assert.equal(counted.excessQuantity,accepted-1,'excess separately excludes rejected pieces');
  assert.equal(counted.pendingQuantity,0);assert.equal(counted.progress,100);assert.equal(locked,false);
 }
+ctx.SpreadsheetApp.getActiveSpreadsheet=()=>({getSheetByName:()=>quality});
+const plant=ctx.getPlantWeightOrders().orders[0];
+assert.equal(plant.excessQuantity,2,'plant RPC transmits accepted excess');
+assert.equal(plant.producedQuantity,1);
 assert.equal(writes,3);assert.equal(rows.length,5,'previous weighing is not overwritten');
 order.status='CERRADA';
 assert.throws(()=>ctx.recordPlantManufacturingPieceWeight({orderId:'OF7',actualWeight:100,operator:'Operario'}),/cerrada/);

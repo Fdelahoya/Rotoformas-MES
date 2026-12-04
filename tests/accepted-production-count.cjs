@@ -17,10 +17,12 @@ rows=[[],row(1),row(2,'ALERTA'),row(3,'NO CONFORME'),row(1),row(4,'CONFORME','B'
 let counts=ctx.withManufacturingAcceptedCounts_([order],quality);
 assert.equal(counts[0].producedQuantity,2);assert.equal(counts[0].acceptedWeightQuantity,2);
 assert.equal(counts[0].pendingQuantity,0);assert.equal(counts[0].progress,100);
+assert.equal(counts[0].excessQuantity,0,'no excess at target');
 assert.equal(order.producedQuantity,undefined,'source order stays unmodified');
 rows.push(row(9));counts=ctx.withManufacturingAcceptedCounts_([order],quality);
 assert.equal(counts[0].producedQuantity,2,'historic excess capped');
 assert.equal(counts[0].acceptedWeightQuantity,3,'history preserved');
+assert.equal(counts[0].excessQuantity,1,'historic excess separately visible');
 assert.equal(ctx.recordManufacturingPieceWeight_({orderId:'OF5',actualWeight:100},'operator').ok,true,'extra accepted weighing is allowed after target');
 assert.equal(writes,1);assert.equal(locked,false);
 writes=0;

@@ -99,6 +99,7 @@ function withManufacturingAcceptedCounts_(orders, qualitySheet) {
     const produced = Math.min(target, accepted);
     return Object.assign({}, order, {
       acceptedWeightQuantity: accepted,
+      excessQuantity: Math.max(0, accepted - target),
       producedQuantity: produced,
       pendingQuantity: Math.max(0, target - produced),
       progress: target > 0 ? Math.min(100, Math.round(produced / target * 1000) / 10) : 0
@@ -387,6 +388,7 @@ function getPlantWeightOrders() {
       finishedLot: order.finishedLot,
       targetQuantity: order.targetQuantity,
       producedQuantity: order.producedQuantity,
+      excessQuantity: order.excessQuantity,
       theoreticalWeight: readManufacturingTheoreticalWeight_(ss, order.sku),
       quality: {measured: getManufacturingQualityData_(sheets.quality, order).measured}
     }));

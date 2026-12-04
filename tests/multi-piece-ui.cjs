@@ -82,3 +82,23 @@ assert.equal(JSON.stringify(captured.at(-1).args[0]),JSON.stringify({salesOrderI
 runner.success();runner.success(pendingFixture);
 c.showView('lots');const oldCalls=captured.length;c.showView('sales');assert.equal(captured.length,oldCalls+1,'re-entering sales loads fresh data');
 console.log('PASS: pending sales source lines, reversible per-line visibility, latest refresh wins, no non-lot markup, and obsolete OF dialog cannot submit.');
+
+// Excess stays separate from the capped target in every production view.
+fixture[0].producedQuantity=fixture[0].targetQuantity;
+fixture[0].excessQuantity=3;
+({c,el}=ui('PlantWeightPage.html'));c.fixture={orders:fixture};
+vm.runInContext('data=fixture;render()',c);
+assert.match(el('orders').innerHTML,/4 \/ 4 fabricadas/);
+assert.match(el('orders').innerHTML,/Exceso sobre objetivo: 3 uds/);
+assert.equal((el('orders').innerHTML.match(/Exceso sobre objetivo:/g)||[]).length,1);
+({c,el,runner}=ui('LotsWebAppPage.html'));c.fixture={orders:fixture,summary:{open:2,closed:0,total:2}};
+el('orderStatus').value='ABIERTA';vm.runInContext('ordersData=fixture;renderOrders()',c);
+assert.match(el('ordersList').innerHTML,/Exceso sobre objetivo: 3 uds/);
+c.openDetail(fixture[0].id,fixture[0].sku);
+runner.success({order:fixture[0],productions:[],quality:{measurements:[],measured:0}});
+assert.match(el('orderDetail').innerHTML,/Exceso sobre objetivo: 3 uds/);
+c.renderTraceability({order:fixture[0],productions:[],status:'ABIERTO',timeline:[],quality:{measurements:[],measured:0}});
+assert.match(el('traceResult').innerHTML,/Exceso sobre objetivo: 3 uds/);
+fixture[0].excessQuantity=0;c.renderOrders();
+assert.doesNotMatch(el('ordersList').innerHTML,/Exceso sobre objetivo:/);
+console.log('PASS: excess shown separately in plant, OF list, detail and traceability; omitted at zero.');
