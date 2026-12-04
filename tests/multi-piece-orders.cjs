@@ -37,13 +37,97 @@ const detail={id:'SALE208',docNumber:'SO260208',contact:'CLIENT',contactName:'Cl
   products:[{line_id:'L1',sku:'CODO 90',units:2,desc:'Verde'},{line_id:'L2',sku:'CODO 90',units:2,desc:'Amarillo'},
     {line_id:'L3',sku:'TRAMO',units:2},{line_id:'L4',sku:'ACCESORIO COMPRADO',units:5}]};
 const materials=[{id:'PE',sku:'PE NATURAL',kind:'lots',lots:[{id:'A',sku:'PE A'},{id:'B',sku:'PE B'}]}];
-c.holdedRequest_=(method,path)=>path==='/products'?materials:path.includes('?sort')?[detail]:detail;
+const nonLotOnly={id:'SALE219',docNumber:'SO260219',products:[{line_id:'L9',sku:'ACCESORIO COMPRADO',units:3}]};
+const docs=[detail,nonLotOnly];
+c.holdedRequest_=(method,path)=>{
+  assert.equal(method,'get','Holded is read-only in fixtures');
+  if(path==='/products')return materials;
+  if(path.includes('?sort'))return docs;
+  return docs.find(d=>path.endsWith('/'+d.id));
+};
+const rowsV2=[
+  {sku:'CODO 90',total:2,sent:0,pending:2},{sku:'CODO 90',total:2,sent:0,pending:2},
+  {sku:'TRAMO',total:2,sent:0,pending:2},{sku:'ACCESORIO COMPRADO',total:5,sent:0,pending:5}
+];
+let shipments=rowsV2;
+c.holdedV2Request_=(method,path)=>{
+  assert.equal(method,'get');
+  if(path==='/sales-orders/SALE219/shipped-items')return {items:[{sku:'ACCESORIO COMPRADO',total:3,sent:0,pending:3}]};
+  assert.equal(path,'/sales-orders/SALE208/shipped-items');
+  return {items:shipments};
+};
+const settings=new Map();
+c.PropertiesService={getScriptProperties:()=>({
+  getProperty:k=>settings.get(k)??null,
+  getProperties:()=>Object.fromEntries(settings),
+  setProperty(k,v){assert(locked);settings.set(k,v);return this},
+  deleteProperty(k){assert(locked);settings.delete(k);return this}
+})};
 let lotAttempts=[],failSku='TRAMO';
 c.createFinishedProductLot_=(id,sku)=>{
   lotAttempts.push([id,sku]);if(sku===failSku)throw Error('Holded temporal');
   const o=c.selectManufacturingOrderLine_(c.readManufacturingOrders_(sheets.get('Ordenes Fabricacion'),sheets.get('Fabricaciones OF')),id,sku);
   return {finishedLot:o.finishedLot,action:'LOTE_CREADO'};
 };
+const byPending=()=>c.getPremiumSalesOrderProposals().proposals;
+const makeFrom=p=>({salesOrderId:'SALE208',fingerprint:p.fingerprint,reference:'Parque Norte',targetDate:'2026-11-15'});
+const sourceRows=p=>Array.from(p.sourceLines,x=>[x.lineId,x.description,x.quantity]);
+assert.deepEqual(sourceRows(byPending()[0]),[['L1','Verde',2],['L2','Amarillo',2],['L3','',2]]);
+assert.equal(byPending().length,1,'non-lot-only orders are not shown');
+const beforeHide=makeFrom(byPending()[0]);
+assert.throws(()=>c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L4',hidden:true}),/lote|línea/i);
+c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L1',hidden:true});
+assert.deepEqual(sourceRows(byPending()[0]),[['L2','Amarillo',2],['L3','',2]]);
+assert.deepEqual(Array.from(byPending()[0].hiddenLines,l=>l.lineId),['L1']);
+assert.equal(byPending()[0].lines.find(l=>l.sku==='CODO 90').quantity,2,'hidden source not silently included in OF');
+assert.throws(()=>c.createManufacturingOrderFromSalesOrder(beforeHide),/cambiado|actualiza/i);
+c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L2',hidden:true});
+c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L3',hidden:true});
+assert.equal(byPending()[0].sourceLines.length,0);
+assert.equal(byPending()[0].hiddenLines.length,3,'all-hidden order still available to restore');
+assert.equal(byPending()[0].canCreate,false);
+for(const lineId of ['L1','L2','L3'])c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId,hidden:false});
+assert.equal(byPending()[0].canCreate,true);
+const previousDetail=detail.products;
+const unsplit={line_id:'L1',sku:'CODO 90',units:4,desc:'Verde / Amarillo'};
+detail.products=[unsplit,...previousDetail.slice(2)];
+shipments=[{sku:'CODO 90',total:4,pending:4},...rowsV2.slice(2)];
+const beforeEdit=makeFrom(byPending()[0]);
+assert.deepEqual(sourceRows(byPending()[0]),[['L1','Verde / Amarillo',4],['L3','',2]]);
+detail.products=previousDetail;shipments=rowsV2;
+assert.deepEqual(sourceRows(byPending()[0]),[['L1','Verde',2],['L2','Amarillo',2],['L3','',2]]);
+assert.throws(()=>c.createManufacturingOrderFromSalesOrder(beforeEdit),/cambiado|actualiza/i);
+shipments=[rowsV2[0],{sku:'CODO 90',total:2,sent:1,pending:1},...rowsV2.slice(2)];
+assert.equal(byPending()[0].canCreate,false,'do not attribute unknown partially shipped quantities by position');
+assert.match(byPending()[0].blockReason,/expedici|pendiente|Holded/i);
+shipments=rowsV2;
+// Same pattern as an edited single line split into 1/5/5 colours; no real client data.
+detail.products=[{line_id:'L1',sku:'CODO 90',units:1,desc:'Verde'},
+  {line_id:'L2',sku:'CODO 90',units:5,desc:'Blanco'},
+  {line_id:'L5',sku:'CODO 90',units:5,desc:'Amarillo'},...previousDetail.slice(2)];
+shipments=[{sku:'CODO 90',total:1,pending:1},{sku:'CODO 90',total:5,pending:5},
+  {sku:'CODO 90',total:5,pending:5},...rowsV2.slice(2)];
+assert.deepEqual(sourceRows(byPending()[0]),[['L1','Verde',1],['L2','Blanco',5],['L5','Amarillo',5],['L3','',2]]);
+const allThree=makeFrom(byPending()[0]);
+c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L2',hidden:true});
+assert.equal(byPending()[0].lines.find(l=>l.sku==='CODO 90').quantity,6);
+assert.throws(()=>c.createManufacturingOrderFromSalesOrder(allThree),/cambiado/i);
+c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L2',hidden:false});
+detail.products=previousDetail;shipments=rowsV2;
+// A hide by another session just as the creator obtains the lock changes the accepted fingerprint.
+const originalLockWait=lock.waitLock, beforeConcurrentHide=makeFrom(byPending()[0]);
+lock.waitLock=()=>{originalLockWait.call(lock);settings.set('MES_PENDING_HIDDEN_LINES_V1_SALE208','["L2"]')};
+assert.throws(()=>c.createManufacturingOrderFromSalesOrder(beforeConcurrentHide),/cambiado/i);
+lock.waitLock=originalLockWait;settings.clear();
+const broken={id:'MISSING'}, nonLotBatch=Array.from({length:51},(_,i)=>({...nonLotOnly,id:'NOTLOT'+i}));
+docs.unshift(broken,...nonLotBatch);
+const checked=c.getPremiumSalesOrderProposals();
+assert.equal(checked.skippedOrderCount,1,'missing order reported without blocking others');
+assert.equal(checked.proposals.length,1,'lot order still visible beyond first 50');
+docs.splice(0,1+nonLotBatch.length);
+c.assertLotsWebAppAccess_=()=>{throw Error('ACCESO NO AUTORIZADO')};
+assert.throws(()=>c.setPendingSalesOrderLineHidden({salesOrderId:'SALE208',lineId:'L1',hidden:true}),/ACCESO NO AUTORIZADO/);
+c.assertLotsWebAppAccess_=()=>{};
 const proposals=c.getPremiumSalesOrderProposals().proposals;
 assert.equal(proposals.length,1);assert.equal(proposals[0].lines.length,2);assert.equal(proposals[0].lines[0].quantity,4);
 assert.match(proposals[0].lines[0].description,/Verde.*Amarillo/);
