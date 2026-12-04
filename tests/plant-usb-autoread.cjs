@@ -52,10 +52,26 @@ for(const action of ['manual','close','escape','newRead']){
 }
 {
   const s=setup();s.c.openWeight('OF1','SKU');
-  s.calls[0].failure(new Error('red'));s.tick();
-  s.calls[1].success({ok:true,weight:'NaN',validForMs:6500});s.tick();
-  s.calls[2].success({ok:true,weight:'0.000',validForMs:6500});
-  assert.equal(s.calls.length,3);assert.equal(s.timers.length,0,'retries are bounded');
+  for(let attempt=0;attempt<10;attempt++){
+    assert.equal(s.calls.length,attempt+1);
+    if(attempt%2===0)s.calls[attempt].failure(new Error('red'));
+    else s.calls[attempt].success({ok:true,weight:'0.000',validForMs:6500});
+    assert.doesNotMatch(s.el('scaleStatus').textContent,/intento|\b\d+\s+de\s+\d+\b/i,'no visible attempt count');
+    if(attempt<9){assert.equal(s.timers[0].delay,1500);s.tick()}
+  }
+  assert.equal(s.calls.length,10);assert.equal(s.timers.length,0,'exactly ten queries, not eleven');
   assert.equal(s.el('weight').value,'');assert.match(s.el('scaleStatus').textContent,/Puedes pulsar Pesar/);
+  s.c.loadScaleWeight();
+  s.calls[10].success({ok:true,weight:'26.000',validForMs:6500});
+  assert.equal(s.el('weight').value,'26.0','manual Pesar starts a new batch after exhaustion');
 }
-console.log('PASS: blue and white Pesar read USB; fresh bounded retries; stale/manual/closed responses ignored; no saves.');
+{
+  const s=setup();s.c.openWeight('OF1','SKU');
+  for(let attempt=0;attempt<9;attempt++){
+    s.calls[attempt].success({ok:false,message:'Sin muestra'});s.tick();
+  }
+  s.calls[9].success({ok:true,weight:'26.200',validForMs:6500});
+  assert.equal(s.el('weight').value,'26.2','fresh reading can succeed on the tenth query');
+  assert.equal(s.timers.length,0);assert.equal(s.saves.length,0);
+}
+console.log('PASS: ten USB queries without visible counter; tenth-query recovery; stale/manual/closed responses ignored; no saves.');

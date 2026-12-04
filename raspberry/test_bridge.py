@@ -250,6 +250,90 @@ class ScaleFreshnessTests(unittest.TestCase):
             self.assertIsNone(bridge.decode_scale_frame(frame))
 
 
+class ScaleRecoveryTests(unittest.TestCase):
+    def make_port(self, chunks):
+        from unittest.mock import Mock
+        port = Mock()
+        port.in_waiting = 0
+        port.read.side_effect = chunks
+        return port
+
+    def test_silent_port_reopened_without_usb_unplug(self):
+        first = self.make_port([b'', b'', b''])
+        second = self.make_port([b'S+8.003\x03'])
+        reader = bridge.ScaleReader('/dev/serial/by-id/test-scale')
+        with patch.object(bridge.serial, 'Serial', side_effect=[first, second]) as opened:
+            with patch.object(bridge.time, 'monotonic', return_value=100):
+                reader.poll()
+                reader.weight, reader.last_frame_at = 9.2, 100
+            with patch.object(bridge.time, 'monotonic', return_value=109.9):
+                reader.poll()
+                first.close.assert_not_called()
+                self.assertFalse(reader.snapshot()['stable'])
+            with patch.object(bridge.time, 'monotonic', return_value=110):
+                reader.poll()
+                first.close.assert_called_once()
+                self.assertIsNone(reader.conn)
+                self.assertIsNone(reader.snapshot()['weight'])
+            with patch.object(bridge.time, 'monotonic', return_value=110.9):
+                reader.poll()
+                self.assertEqual(opened.call_count, 1)
+            with patch.object(bridge.time, 'monotonic', return_value=111):
+                reader.poll()
+                self.assertEqual(opened.call_count, 2)
+                self.assertEqual(reader.snapshot()['weight'], 8.003)
+                self.assertTrue(reader.snapshot()['stable'])
+
+    def test_zero_unstable_and_invalid_traffic_do_not_reopen_port(self):
+        port = self.make_port([b'S+0.000\x03', b'S?8.800\x03',
+                               b'garbage\x03', b'S+0.100\x03', b'S+0.101\x03'])
+        reader = bridge.ScaleReader('/test-scale')
+        with patch.object(bridge.serial, 'Serial', return_value=port) as opened:
+            for now in range(100, 125, 5):
+                with patch.object(bridge.time, 'monotonic', return_value=now):
+                    reader.poll()
+                    if now < 120:
+                        self.assertFalse(reader.snapshot()['stable'])
+                    else:
+                        self.assertEqual(reader.snapshot()['weight'], 0.101)
+            self.assertEqual(opened.call_count, 1)
+            port.close.assert_not_called()
+
+    def test_usb_exception_discards_weight_and_keeps_retrying(self):
+        first = self.make_port([b'S+9.200\x03', bridge.serial.SerialException('USB test')])
+        second = self.make_port([b'S+8.003\x03'])
+        reader = bridge.ScaleReader('/test-scale')
+        with patch.object(bridge.serial, 'Serial', side_effect=[first, second]) as opened:
+            with patch.object(bridge.time, 'monotonic', return_value=100):
+                reader.poll()
+                self.assertEqual(reader.snapshot()['weight'], 9.2)
+            with patch.object(bridge.time, 'monotonic', return_value=101):
+                reader.poll()
+                self.assertIsNone(reader.snapshot()['weight'])
+                self.assertEqual(reader.next_retry_at, 106)
+            with patch.object(bridge.time, 'monotonic', return_value=105):
+                reader.poll()
+                self.assertEqual(opened.call_count, 1)
+            with patch.object(bridge.time, 'monotonic', return_value=106):
+                reader.poll()
+                self.assertEqual(reader.snapshot()['weight'], 8.003)
+                self.assertEqual(opened.call_count, 2)
+
+    def test_reopen_failure_does_not_restore_stale_weight(self):
+        port = self.make_port([b'S+8.800\x03', b''])
+        reader = bridge.ScaleReader('/test-scale')
+        with patch.object(bridge.serial, 'Serial', side_effect=[port, OSError('absent')]):
+            with patch.object(bridge.time, 'monotonic', return_value=100):
+                reader.poll()
+            with patch.object(bridge.time, 'monotonic', return_value=110):
+                reader.poll()
+            with patch.object(bridge.time, 'monotonic', return_value=111):
+                reader.poll()
+                self.assertIsNone(reader.conn)
+                self.assertIsNone(reader.snapshot()['weight'])
+                self.assertEqual(reader.next_retry_at, 116)
+
+
 class ScalePilotTests(unittest.TestCase):
     def test_entry_point_forces_disabled_outputs_without_equipment(self):
         import scale_pilot
