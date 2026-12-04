@@ -14,9 +14,9 @@ Instrucciones de trabajo:
 
 https://sites.google.com/rotoformas.com/estandarizacion/almac%C3%A9n-de-moldes
 
-La página incrusta la herramienta con `?mes=1`. También hay una pestaña con carga
-diferida en Producción y trazabilidad. Ambos accesos y la pantalla completa usan
-el mismo inventario:
+La página incrusta la herramienta con `?mes=1`. Por petición del propietario,
+se retira la pestaña del almacén de Producción y trazabilidad. Se conserva el
+acceso del menú lateral de Google Sites y la pantalla completa, con el mismo inventario:
 
 https://script.google.com/macros/s/AKfycbxDTssDa-o1lOQ75n55Dh-zc_Wq_Sz1KNsiXGAMOSbWoOcz8t_tQkRAFKn015Bxfw/exec
 
@@ -87,7 +87,7 @@ modificado el contenido de ninguna instrucción real.
   reescribir historial; verifica que el servidor rechaza los atajos o ignora esos
   datos del cliente. Comprueba auditoría, copias previas, conflictos y errores.
 - El mismo molde conserva su ID y cambia de ubicación tras el traslado ficticio.
-- `node tests/warehouse-menu.cjs`: carga diferida, navegación y sintaxis del MES.
+- `node tests/warehouse-menu.cjs`: ausencia del almacén en trazabilidad, navegación y sintaxis del MES.
 - CI regenera los HTML y ejecuta las pruebas existentes del repositorio.
 
 La corrección se publicó el 26/11/2026: almacén v9 y gestión MES v78, conservando

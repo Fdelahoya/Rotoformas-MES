@@ -93,15 +93,15 @@
     function openWeightLine(index){const o=data.orders[index];if(o)openWeight(o.id,o.sku)}
     function openWeight(id,sku){lastMeasurement=null;const matches=data.orders.filter(item=>item.id===id&&(!sku||item.sku===sku));if(matches.length!==1)return showError('Selecciona el modelo de pieza.');const o=matches[0];if(!o.materials||!o.materials.ready)return showError('Materias primas pendientes. Solicita que asignen los lotes de esta línea antes de pesar.');const operator=el('operator').value.trim();if(!operator)return showError('Selecciona primero el operario.');clearError();el('orderId').value=id;el('lineSku').value=o.sku;el('weight').value='';el('notes').value='';el('result').innerHTML='';el('title').textContent='Pesar pieza · '+id;el('context').innerHTML=`<div>${esc(o.client||'')} · ${esc(o.salesOrderNumber||'Sin pedido')}</div>${o.reference?'<div class="work-reference">'+esc(o.reference)+'</div>':''}<strong>${esc(o.sku)} · ${esc(o.product)}</strong>${o.color?'<div>'+esc(o.color)+'</div>':''}${o.instructions?'<div>'+esc(o.instructions)+'</div>':''}<br>Lote: ${esc(o.finishedLot||'pendiente')} · Peso teórico: ${o.theoreticalWeight?kg(o.theoreticalWeight)+' kg':'sin definir'}`;el('weightDialog').showModal();el('weight').focus();loadScaleWeight()}
     function loadScaleWeight(){
-      const request=++scaleRequest,field=el('weight'),status=el('scaleStatus');
+      const request=++scaleRequest,field=el('weight'),status=el('scaleStatus'),maxAttempts=10;
       let expected=field.value;
       const current=()=>request===scaleRequest&&el('weightDialog').open&&field.value===expected;
       function failed(message,attempt){
         if(!current())return;
         field.value='';expected='';
-        if(attempt<2){
-          status.textContent='Esperando una lectura USB reciente y estable… Intento '+(attempt+2)+' de 3.';
-          setTimeout(()=>{if(current())read(attempt+1)},750);
+        if(attempt+1<maxAttempts){
+          status.textContent='Esperando una lectura USB reciente y estable…';
+          setTimeout(()=>{if(current())read(attempt+1)},1500);
         }else{
           status.textContent=message+' Puedes pulsar Pesar para volver a leer o introducir el peso manualmente si está autorizado.';
         }

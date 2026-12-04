@@ -283,6 +283,29 @@ function previewFinishedProductLotCreation_(orderId, sku) {
   return result;
 }
 
+/** Mantiene una lista actualizada de Holded, limitada a líneas pendientes que requieren lotes. */
+function buildPendingSalesOrderProposal_(summary, catalog, lotSkus, imported) {
+  const id = pendingSalesOrderId_(summary && summary.id);
+  if (!id) return null;
+  const detail = holdedRequest_('get', '/documents/salesorder/' + encodeURIComponent(id));
+  if (!detail || safeStr_(detail.id) !== id || !Array.isArray(detail.products)) {
+    throw new Error('Holded no devolvió el detalle actual de este pedido.');
+  }
+  if (!detail.products.some(line => line && lotSkus.has(normalizeKey_(line.sku)) && pendingSalesOrderQuantity_(line.units) > 0)) return null;
+  const pending = readSalesOrderPendingQuantities_(id);
+  const snapshot = pendingSalesOrderSnapshot_(detail, catalog, pending, pendingSalesOrderHiddenIds_(id));
+  if (!snapshot.sourceLines.length && !snapshot.hiddenLines.length) return null;
+  if (snapshot.sourceLines.concat(snapshot.hiddenLines).some(line => line.lineId && imported.has(line.lineId)) ||
+      snapshot.lines.some(line => line.salesOrderLineIds.some(lineId => imported.has(lineId)))) return null;
+  return Object.assign(snapshot, {
+    salesOrderId:id,salesOrderNumber:safeStr_(detail.docNumber || summary.docNumber),
+    clientId:safeStr_(detail.contact),client:safeStr_(detail.contactName),
+    orderDateDisplay:formatManufacturingOrderEpochDate_(detail.date,'dd/MM/yyyy'),
+    requestedDate:formatManufacturingOrderEpochDate_(detail.forecastDate || detail.deliverydate),
+    requestedDateDisplay:formatManufacturingOrderEpochDate_(detail.forecastDate || detail.deliverydate,'dd/MM/yyyy')
+  });
+}
+
 function getPremiumSalesOrderProposals() {
   assertLotsWebAppAccess_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -290,23 +313,30 @@ function getPremiumSalesOrderProposals() {
   const importedOrders = new Set(readManufacturingOrders_(sheets.orders,sheets.production).map(o=>o.salesOrderId).filter(Boolean));
   const imported = readImportedSalesOrderLineIds_(sheets.orders);
   const catalog = readManufacturingOrderCatalog_(ss);
+  const lotSkus = new Set(catalog.map(product => normalizeKey_(product.sku)));
   const documents = holdedRequest_('get','/documents/salesorder?sort=created-desc');
   if (!Array.isArray(documents)) throw new Error('Holded no devolvió una lista válida de pedidos.');
   const proposals = [];
-  documents.filter(d=>Number(d.status)===0 && !importedOrders.has(safeStr_(d.id))).slice(0,50).forEach(summary=>{
-    const detail = holdedRequest_('get','/documents/salesorder/'+encodeURIComponent(summary.id));
-    if (!detail || Number(detail.status)!==0) return;
-    const lines = buildSalesOrderManufacturingLines_(detail,catalog);
-    const excludedLines = salesOrderExcludedLines_(detail,catalog);
-    if ((!lines.length && !excludedLines.length) || lines.some(l=>l.salesOrderLineIds.some(id=>imported.has(id)))) return;
-    proposals.push({salesOrderId:safeStr_(detail.id),salesOrderNumber:safeStr_(detail.docNumber || summary.docNumber),
-      clientId:safeStr_(detail.contact),client:safeStr_(detail.contactName),lines,excludedLines,
-      fingerprint:salesOrderManufacturingFingerprint_(lines),
-      orderDateDisplay:formatManufacturingOrderEpochDate_(detail.date,'dd/MM/yyyy'),
-      requestedDate:formatManufacturingOrderEpochDate_(detail.forecastDate || detail.deliverydate),
-      requestedDateDisplay:formatManufacturingOrderEpochDate_(detail.forecastDate || detail.deliverydate,'dd/MM/yyyy')});
+  const seen = new Set();
+  const candidates = documents.filter(summary => {
+    const id = pendingSalesOrderId_(summary && summary.id);
+    if (!id || seen.has(id) || importedOrders.has(id)) return false;
+    seen.add(id);
+    return true;
   });
+  const endsAt = Date.now() + 120000;
+  let index = 0, skippedOrderCount = 0;
+  for (; index < candidates.length && Date.now() < endsAt; index++) {
+    try {
+      const row = buildPendingSalesOrderProposal_(candidates[index], catalog, lotSkus, imported);
+      if (row) proposals.push(row);
+    } catch (error) {
+      // Un detalle de Holded no disponible no bloquea el resto de pedidos.
+      skippedOrderCount++;
+    }
+  }
   return {generatedAt:formatLotsDate_(new Date()),clients:readPremiumManufacturingClients_(),catalog,
+    skippedOrderCount,unscannedOrderCount:candidates.length-index,
     proposals:proposals.sort((a,b)=>b.salesOrderNumber.localeCompare(a.salesOrderNumber))};
 }
 
