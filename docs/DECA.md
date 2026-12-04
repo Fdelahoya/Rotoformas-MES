@@ -21,7 +21,7 @@ administrativo. La herramienta no incorpora firma contractual.
 En la parte superior del formulario, **Cargador contractual guardado**
 rellena los datos del cargador y **Transportista y matrícula guardados**
 permite elegir un vehículo con el transportista asociado cuando esté disponible.
-También se puede elegir solo un transportista e introducir la matrícula a mano.
+La opción **Introducir datos manualmente** permite introducir el transportista y la matrícula.
 Los catálogos se comparten entre las cuentas autorizadas y se actualizan al
 emitir un DeCA. Para guardar una matrícula sin emitir un documento, usar
 **Guardar matrícula del vehículo**. El resto de los datos del envío se
