@@ -184,6 +184,7 @@
     const carrier = carriers.find(record => record.nif === carrierPicker.value);
     control('carrierName').value = carrier?.name ?? '';
     control('carrierNif').value = carrier?.nif ?? '';
+    control('plate').value = carrier?.plate ?? '';
   });
   for (const name of ['carrierName', 'carrierNif']) {
     control(name).addEventListener('input', () => { carrierPicker.value = ''; });
