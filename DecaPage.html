@@ -33,11 +33,10 @@
   #historyList button{flex:none}
   .muted{color:#4d6078}
   [hidden]{display:none!important}
-  .form-heading{display:flex;align-items:start;justify-content:space-between;gap:12px}
-  .carrier-picker{width:min(100%,360px);margin-bottom:14px}
-  .carrier-picker p{margin:4px 0 0;font-size:14px}
+  .saved-pickers{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+  .saved-pickers label{min-width:0}
+  .saved-pickers p{margin:4px 0 0;font-size:14px}
   @media(max-width:660px){.grid{grid-template-columns:1fr}#historyList li{align-items:flex-start}}
-  @media(max-width:660px){.form-heading{flex-direction:column;gap:0}}
 </style>
 </head>
 <body>
@@ -58,16 +57,16 @@
   </section>
   <section aria-labelledby="formTitle">
     <form id="decaForm">
-      <div class="form-heading">
-        <h2 id="formTitle" tabindex="-1">Nuevo DeCA</h2>
-        <div class="carrier-picker">
-          <label for="savedCarrier">Transportistas guardados</label>
-          <select id="savedCarrier" disabled><option value="">Cargando transportistas…</option></select>
+      <h2 id="formTitle" tabindex="-1">Nuevo DeCA</h2>
+      <div class="grid saved-pickers">
+        <label>Cargador contractual guardado<select id="savedLoader" disabled><option value="">Cargando cargadores…</option></select></label>
+        <div>
+          <label for="savedCarrier">Transportista y matrícula guardados</label>
+          <select id="savedCarrier" disabled><option value="">Cargando datos…</option></select>
           <p id="carrierStatus" class="muted" role="status"></p>
         </div>
       </div>
       <fieldset class="grid"><legend>Cargador contractual</legend>
-        <label class="wide">Cargadores guardados<select id="savedLoader" disabled><option value="">Cargando cargadores…</option></select></label>
         <label>Nombre o razón social<input name="loaderName" maxlength="180" required></label>
         <label>NIF<input name="loaderNif" maxlength="24" required></label>
         <label class="wide">Domicilio<input name="loaderAddress" maxlength="300" required></label>
@@ -88,7 +87,6 @@
         </label>
       </fieldset>
       <fieldset class="grid"><legend>Vehículo</legend>
-        <label class="wide">Matrículas guardadas<select id="savedVehicle" disabled><option value="">Cargando matrículas…</option></select></label>
         <label>Matrícula del vehículo o tractora<input name="plate" maxlength="24" required></label>
         <label>¿Conjunto articulado?<select name="articulated" required><option value="">Selecciona</option><option value="no">No</option><option value="yes">Sí</option></select></label>
         <label id="trailerField" class="wide" hidden>Matrícula del remolque o semirremolque<input name="trailerPlate" maxlength="24" disabled></label>
@@ -165,34 +163,59 @@
     syncForm();
   }
 
+  function renderTransportPicker() {
+    const selected = carrierPicker.value;
+    const vehicles = reusableData.vehicles;
+    carrierPicker.replaceChildren(new Option('Introducir datos manualmente', ''));
+
+    const vehicleGroup = document.createElement('optgroup');
+    vehicleGroup.label = 'Vehículos guardados';
+    for (const vehicle of vehicles) {
+      const plates = [vehicle.plate, vehicle.trailerPlate].filter(Boolean).join(' / ');
+      const carrier = vehicle.carrierName || vehicle.carrierNif || 'Sin transportista asociado';
+      vehicleGroup.append(new Option(carrier + ' · ' + plates, 'vehicle:' + vehicle.key));
+    }
+    if (vehicles.length) carrierPicker.append(vehicleGroup);
+
+    const carrierGroup = document.createElement('optgroup');
+    carrierGroup.label = 'Transportistas · introducir matrícula';
+    for (const carrier of carriers) {
+      carrierGroup.append(new Option(carrier.name + ' · ' + carrier.nif, 'carrier:' + carrier.nif));
+    }
+    if (carriers.length) carrierPicker.append(carrierGroup);
+    carrierPicker.value = Array.from(carrierPicker.options).some(option => option.value === selected) ? selected : '';
+    carrierPicker.disabled = !vehicles.length && !carriers.length;
+  }
+
   function loadCarriers() {
     const sequence = ++carrierRequest;
     google.script.run.withSuccessHandler(records => {
       if (sequence !== carrierRequest) return;
-      const selected = carrierPicker.value;
       carriers = records;
-      carrierPicker.replaceChildren(new Option(records.length ? 'Nuevo transportista' : 'Todavía no hay transportistas', ''));
-      for (const carrier of records) {
-        carrierPicker.add(new Option(carrier.name + ' · ' + carrier.nif, carrier.nif));
-      }
-      carrierPicker.value = carriers.some(carrier => carrier.nif === selected) ? selected : '';
-      carrierPicker.disabled = !records.length;
+      renderTransportPicker();
       carrierStatus.textContent = '';
     }).withFailureHandler(() => {
       if (sequence !== carrierRequest) return;
-      if (!carriers.length) carrierPicker.replaceChildren(new Option('Transportistas no disponibles', ''));
-      carrierStatus.textContent = 'Puedes introducir el transportista a mano.';
+      renderTransportPicker();
+      carrierStatus.textContent = 'No se pudieron cargar los transportistas. Puedes introducirlos a mano.';
     }).listDecaCarriers();
   }
 
   carrierPicker.addEventListener('change', () => {
-    const carrier = carriers.find(record => record.nif === carrierPicker.value);
-    control('carrierName').value = carrier?.name ?? '';
-    control('carrierNif').value = carrier?.nif ?? '';
+    const selected = carrierPicker.value;
+    const vehicle = reusableData.vehicles.find(record => 'vehicle:' + record.key === selected);
+    const carrier = carriers.find(record => 'carrier:' + record.nif === selected);
+    control('carrierName').value = vehicle?.carrierName ?? carrier?.name ?? '';
+    control('carrierNif').value = vehicle?.carrierNif ?? carrier?.nif ?? '';
+    control('plate').value = vehicle?.plate ?? '';
+    control('trailerPlate').value = vehicle?.trailerPlate ?? '';
+    control('articulated').value = vehicle?.articulated ?? '';
+    syncForm();
   });
-  for (const name of ['carrierName', 'carrierNif']) {
+  for (const name of ['carrierName', 'carrierNif', 'plate', 'trailerPlate']) {
     control(name).addEventListener('input', () => { carrierPicker.value = ''; });
   }
+  control('articulated').addEventListener('change', () => { carrierPicker.value = ''; });
 
   function setPending(value) {
     pending = value;
@@ -321,26 +344,26 @@
   let reusableData={loaders:[],vehicles:[]};
   let reusableRequest=0;
   function applyLoader(record){if(!record)return;control('loaderName').value=record.name;control('loaderNif').value=record.nif;control('loaderAddress').value=record.address;}
-  function renderReusable(records){
-    reusableData=records;
-    for(const [id,items,label] of [['savedLoader',records.loaders,'Nuevo cargador'],['savedVehicle',records.vehicles,'Nuevas matrículas']]){
-      const picker=byId(id),selected=picker.value;picker.replaceChildren(new Option(label,''));
-      for(const record of items)picker.add(new Option(id==='savedLoader'?record.name+' · '+record.nif:record.plate+(record.trailerPlate?' / '+record.trailerPlate:'')+(record.carrierName?' · '+record.carrierName:''),record.key));
-      picker.value=items.some(r=>r.key===selected)?selected:'';picker.disabled=false;
+  function renderReusable(records) {
+    reusableData = records;
+    const picker = byId('savedLoader');
+    const selected = picker.value;
+    picker.replaceChildren(new Option('Nuevo cargador', ''));
+    for (const loader of records.loaders) {
+      picker.add(new Option(loader.name + ' · ' + loader.nif, loader.key));
     }
-    if(!previousId && !control('loaderName').value && records.loaders.length===1){applyLoader(records.loaders[0]);byId('savedLoader').value=records.loaders[0].key;}
-    byId('reusableStatus').textContent='';
+    picker.value = records.loaders.some(loader => loader.key === selected) ? selected : '';
+    picker.disabled = !records.loaders.length;
+    if (!previousId && !control('loaderName').value && records.loaders.length === 1) {
+      applyLoader(records.loaders[0]);
+      picker.value = records.loaders[0].key;
+    }
+    renderTransportPicker();
+    byId('reusableStatus').textContent = '';
   }
   function loadReusable(){const seq=++reusableRequest;google.script.run.withSuccessHandler(records=>{if(seq===reusableRequest)renderReusable(records);}).withFailureHandler(()=>{if(seq===reusableRequest)byId('reusableStatus').textContent='No se pudieron cargar los datos guardados. Puedes rellenarlos a mano.';}).listDecaReusableData();}
   byId('savedLoader').addEventListener('change',()=>{const r=reusableData.loaders.find(r=>r.key===byId('savedLoader').value);if(r)applyLoader(r);});
-  byId('savedVehicle').addEventListener('change',()=>{
-    const r=reusableData.vehicles.find(r=>r.key===byId('savedVehicle').value);if(!r)return;
-    control('plate').value=r.plate;control('trailerPlate').value=r.trailerPlate;control('articulated').value=r.articulated;
-    if(r.carrierNif){control('carrierName').value=r.carrierName;control('carrierNif').value=r.carrierNif;carrierPicker.value=carriers.some(c=>c.nif===r.carrierNif)?r.carrierNif:'';}
-    syncForm();
-  });
   for(const name of ['loaderName','loaderNif','loaderAddress'])control(name).addEventListener('input',()=>{byId('savedLoader').value='';});
-  for(const name of ['plate','trailerPlate','carrierName','carrierNif'])control(name).addEventListener('input',()=>{byId('savedVehicle').value='';});
   function saveReusable(vehicleOnly) {
     if(pending)return;
     const data=Object.fromEntries(fields.map(input=>[input.name,input.disabled?'':input.value.trim()]));
