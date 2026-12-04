@@ -21,6 +21,8 @@ import requests
 import serial
 
 LOG = logging.getLogger("rotoformas-bridge")
+SCALE_SILENCE_SECONDS = 10.0
+SCALE_SILENCE_RETRY_SECONDS = 1.0
 FRAME_RE = re.compile(r"^(?:S|\x02)([+?\-])\s*(\d+(?:[.,]\d+)?)$")
 QR_PREFIX = ("https://script.google.com/macros/s/"
              "AKfycbw5LAL2__An-gyUsq8qDYNKfYZ5tfJys8INv7__MpmHx32SuZWxonaFiygbsO92tBsN5Q/exec")
@@ -64,6 +66,7 @@ class ScaleReader:
         self.buffer = b""
         self.weight = None
         self.last_frame_at = 0.0
+        self.last_rx_at = 0.0
         self.next_retry_at = 0.0
         self.lock = threading.Lock()
 
@@ -76,6 +79,7 @@ class ScaleReader:
         self.conn = None
         self.weight = None
         self.last_frame_at = 0.0
+        self.last_rx_at = 0.0
         self.buffer = b""
 
     def poll(self):
@@ -94,6 +98,7 @@ class ScaleReader:
                                           stopbits=serial.STOPBITS_ONE,
                                           timeout=0.1, xonxoff=False,
                                           rtscts=False, dsrdtr=False)
+                self.last_rx_at = time.monotonic()
                 LOG.info("Bascula conectada: %s (9600/7O1)", self.port)
             except (OSError, serial.SerialException) as exc:
                 LOG.warning("Bascula desconectada: %s", exc)
@@ -102,6 +107,9 @@ class ScaleReader:
         try:
             chunk = self.conn.read(self.conn.in_waiting or 1)
             if chunk:
+                # Zero/unstable/invalid weights still prove that USB is receiving.
+                # Recover only a silent port, not a scale waiting for a valid load.
+                self.last_rx_at = time.monotonic()
                 self.buffer += chunk
                 while b"\x03" in self.buffer:
                     frame, self.buffer = self.buffer.split(b"\x03", 1)
@@ -110,6 +118,14 @@ class ScaleReader:
                 if len(self.buffer) > 1024:
                     self.buffer = b""
                     self.weight = None
+            elif time.monotonic() - self.last_rx_at >= SCALE_SILENCE_SECONDS:
+                # A stalled FTDI endpoint can leave the descriptor open and return
+                # empty reads without raising SerialException. Reopen this port;
+                # do not restart printing/laser jobs or publish an old weight.
+                LOG.warning("Sin bytes USB durante %.0f s; reabriendo bascula: %s",
+                            SCALE_SILENCE_SECONDS, self.port)
+                self.close()
+                self.next_retry_at = time.monotonic() + SCALE_SILENCE_RETRY_SECONDS
         except (OSError, serial.SerialException) as exc:
             LOG.warning("Error USB: %s", exc)
             self.close()

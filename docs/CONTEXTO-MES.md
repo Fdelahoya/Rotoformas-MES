@@ -10,6 +10,41 @@ apertura con 14 pestañas antes y después. No se modifican las instrucciones de
 trabajo, stock ni equipos. Código, reproducción y límites de la configuración
 nativa de Sites: [Instrucciones de embalado](INSTRUCCIONES-EMBALADO.md).
 
+## Recuperación de lectura USB, 04/12/2026
+
+El lector Raspberry cierra el puerto de báscula tras 10 segundos sin recibir
+bytes y vuelve a intentar abrirlo un segundo después. La comprobación se basa
+en recepción, no en peso válido: cero, inestabilidad o tramas rechazadas que
+siguen llegando no disparan la reapertura. Se conservan 9600/7O1, el puerto
+configurado, el rechazo de pesos caducados y el reintento de cinco segundos
+tras excepciones USB o fallos de apertura. No se reinicia el puente completo
+ni se cambian habilitaciones, trabajos de impresión o estados del láser.
+
+La ventana de planta hace como máximo 10 consultas por pulsación de Pesar,
+con 1,5 segundos entre respuestas fallidas y sin mostrar el conteo. Una lectura
+válida termina la consulta; cerrar, editar manualmente o iniciar otra lectura
+cancela las respuestas pendientes. El guardado del pesaje no se reintenta.
+
+Verificado con 28 pruebas Python de puente y tres suites Node de lectura/UI;
+se comprueba sintaxis Python 3.7. La reapertura, los fallos de apertura y los
+equipos se simulan: no se ha verificado recuperación física del endpoint FTDI.
+Instalación Raspberry confirmada por Mauro el 04/12/2026: se sustituyó solo
+la clase ScaleReader y se añadieron sus constantes, conservando el resto de la
+versión instalada y una copia de seguridad. El servicio se reinició y abrió el
+puerto a 9600/7O1. Mauro confirmó lectura local y recepción del peso al pulsar
+Pesar en Producción. Sigue pendiente observar la recuperación automática ante
+un nuevo bloqueo real; la lectura correcta no demuestra esa recuperación.
+La ampliación a 10 consultas sin contador quedó publicada el 04/12/2026 en
+la versión 97 del despliegue existente de Pesaje usado por Google Sites.
+Se conservaron el ID y la URL de implementación, la ejecución como la cuenta
+configurada y el acceso de cualquier usuario. Se editaron solo las cuatro
+líneas de loadScaleWeight en PlantWeightPage.html, conservando el resto del
+archivo del proyecto activo (más reciente que la copia de GitHub). Tras recargar
+Producción se comprobó en el script servido maxAttempts=10, reintento a
+1500 ms y ausencia del mensaje de conteo anterior. No se guardaron pesajes,
+se imprimieron etiquetas ni se enviaron trabajos al láser durante esta publicación.
+Las demás implementaciones de Apps Script no se actualizaron.
+
 Almacén de moldes, 26/11/2026: se conserva en el repositorio la herramienta
 independiente de Apps Script, integrada en el menú del MES y publicada también
 como página de primer nivel de Google Sites. El propietario solicitó consulta
@@ -277,5 +312,6 @@ Conserva los identificadores y URLs de QR ya distribuidos, la separación públi
 ## Preparación de materias primas por línea — 09/11/2026
 
 Publicado en versiones 63 (planta/QR) y 64 (privada). Cada línea muestra pendiente/asignada y sus lotes; cabecera con líneas preparadas. Pesaje bloqueado en UI y servidor hasta configurar PE y decidir pigmento. Guardar actualiza solo esa línea y confirma el resultado. Véase [Materias primas por OF](MATERIAS-PRIMAS-POR-OF.md). No cambia stock, equipos, URLs ni registros históricos.
+
 
 
