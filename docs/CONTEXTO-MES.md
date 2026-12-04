@@ -24,8 +24,16 @@ versión instalada y una copia de seguridad. El servicio se reinició y abrió e
 puerto a 9600/7O1. Mauro confirmó lectura local y recepción del peso al pulsar
 Pesar en Producción. Sigue pendiente observar la recuperación automática ante
 un nuevo bloqueo real; la lectura correcta no demuestra esa recuperación.
-La ampliación a 10 consultas sin contador está implementada en esta rama;
-no consta todavía su publicación en el despliegue existente de Apps Script.
+La ampliación a 10 consultas sin contador quedó publicada el 04/12/2026 en
+la versión 97 del despliegue existente de Pesaje usado por Google Sites.
+Se conservaron el ID y la URL de implementación, la ejecución como la cuenta
+configurada y el acceso de cualquier usuario. Se editaron solo las cuatro
+líneas de loadScaleWeight en PlantWeightPage.html, conservando el resto del
+archivo del proyecto activo (más reciente que la copia de GitHub). Tras recargar
+Producción se comprobó en el script servido maxAttempts=10, reintento a
+1500 ms y ausencia del mensaje de conteo anterior. No se guardaron pesajes,
+se imprimieron etiquetas ni se enviaron trabajos al láser durante esta publicación.
+Las demás implementaciones de Apps Script no se actualizaron.
 
 Almacén de moldes, 26/11/2026: se conserva en el repositorio la herramienta
 independiente de Apps Script, integrada en el menú del MES y publicada también
