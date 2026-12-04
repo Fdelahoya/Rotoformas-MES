@@ -67,6 +67,7 @@
         </div>
       </div>
       <fieldset class="grid"><legend>Cargador contractual</legend>
+        <label class="wide">Cargadores guardados<select id="savedLoader" disabled><option value="">Cargando cargadores…</option></select></label>
         <label>Nombre o razón social<input name="loaderName" maxlength="180" required></label>
         <label>NIF<input name="loaderNif" maxlength="24" required></label>
         <label class="wide">Domicilio<input name="loaderAddress" maxlength="300" required></label>
@@ -87,6 +88,7 @@
         </label>
       </fieldset>
       <fieldset class="grid"><legend>Vehículo</legend>
+        <label class="wide">Matrículas guardadas<select id="savedVehicle" disabled><option value="">Cargando matrículas…</option></select></label>
         <label>Matrícula del vehículo o tractora<input name="plate" maxlength="24" required></label>
         <label>¿Conjunto articulado?<select name="articulated" required><option value="">Selecciona</option><option value="no">No</option><option value="yes">Sí</option></select></label>
         <label id="trailerField" class="wide" hidden>Matrícula del remolque o semirremolque<input name="trailerPlate" maxlength="24" disabled></label>
@@ -97,9 +99,12 @@
       <label id="reasonField" hidden>Motivo del cambio<textarea name="changeReason" rows="2" maxlength="500" disabled></textarea></label>
       <label id="beforeField"><input type="checkbox" name="beforeStart" required>Confirmo que el servicio de transporte aún no ha comenzado.</label>
       <div class="actions">
+        <button id="saveReusable" type="button">Guardar cargador y matrículas</button>
+        <button id="saveVehicle" type="button">Guardar matrícula del vehículo</button>
         <button class="primary" id="issue" type="submit">Emitir PDF y QR</button>
         <button id="cancelAmend" type="button" hidden>Cancelar corrección</button>
       </div>
+      <p id="reusableStatus" class="muted" role="status"></p>
     </form>
   </section>
   <section aria-labelledby="historyTitle">
@@ -184,7 +189,6 @@
     const carrier = carriers.find(record => record.nif === carrierPicker.value);
     control('carrierName').value = carrier?.name ?? '';
     control('carrierNif').value = carrier?.nif ?? '';
-    control('plate').value = carrier?.plate ?? '';
   });
   for (const name of ['carrierName', 'carrierNif']) {
     control(name).addEventListener('input', () => { carrierPicker.value = ''; });
@@ -221,11 +225,13 @@
       lastRequest = null;
       resetForm();
       status('DeCA emitido. Entrega esta versión del PDF con su QR al conductor.' +
-        (result.carrierSaved === false ? ' El transportista no se ha podido guardar en el desplegable.' : ''),
-        result.carrierSaved === false);
+        (result.carrierSaved === false ? ' El transportista no se ha podido guardar en el desplegable.' : '') +
+        (result.reusableSaved === false ? ' No se han podido guardar el cargador y las matrículas para reutilizarlos.' : ''),
+        result.carrierSaved === false || result.reusableSaved === false);
       showDocument(result.id, true);
       loadHistory(0);
       loadCarriers();
+      loadReusable();
     }).withFailureHandler(error => {
       setPending(false);
       status(error.message || 'No se pudo emitir el DeCA. Puedes reintentar la misma solicitud.', true);
@@ -311,10 +317,45 @@
     }).listDeca(before);
   }
 
+
+  let reusableData={loaders:[],vehicles:[]};
+  let reusableRequest=0;
+  function applyLoader(record){if(!record)return;control('loaderName').value=record.name;control('loaderNif').value=record.nif;control('loaderAddress').value=record.address;}
+  function renderReusable(records){
+    reusableData=records;
+    for(const [id,items,label] of [['savedLoader',records.loaders,'Nuevo cargador'],['savedVehicle',records.vehicles,'Nuevas matrículas']]){
+      const picker=byId(id),selected=picker.value;picker.replaceChildren(new Option(label,''));
+      for(const record of items)picker.add(new Option(id==='savedLoader'?record.name+' · '+record.nif:record.plate+(record.trailerPlate?' / '+record.trailerPlate:'')+(record.carrierName?' · '+record.carrierName:''),record.key));
+      picker.value=items.some(r=>r.key===selected)?selected:'';picker.disabled=false;
+    }
+    if(!previousId && !control('loaderName').value && records.loaders.length===1){applyLoader(records.loaders[0]);byId('savedLoader').value=records.loaders[0].key;}
+    byId('reusableStatus').textContent='';
+  }
+  function loadReusable(){const seq=++reusableRequest;google.script.run.withSuccessHandler(records=>{if(seq===reusableRequest)renderReusable(records);}).withFailureHandler(()=>{if(seq===reusableRequest)byId('reusableStatus').textContent='No se pudieron cargar los datos guardados. Puedes rellenarlos a mano.';}).listDecaReusableData();}
+  byId('savedLoader').addEventListener('change',()=>{const r=reusableData.loaders.find(r=>r.key===byId('savedLoader').value);if(r)applyLoader(r);});
+  byId('savedVehicle').addEventListener('change',()=>{
+    const r=reusableData.vehicles.find(r=>r.key===byId('savedVehicle').value);if(!r)return;
+    control('plate').value=r.plate;control('trailerPlate').value=r.trailerPlate;control('articulated').value=r.articulated;
+    if(r.carrierNif){control('carrierName').value=r.carrierName;control('carrierNif').value=r.carrierNif;carrierPicker.value=carriers.some(c=>c.nif===r.carrierNif)?r.carrierNif:'';}
+    syncForm();
+  });
+  for(const name of ['loaderName','loaderNif','loaderAddress'])control(name).addEventListener('input',()=>{byId('savedLoader').value='';});
+  for(const name of ['plate','trailerPlate','carrierName','carrierNif'])control(name).addEventListener('input',()=>{byId('savedVehicle').value='';});
+  function saveReusable(vehicleOnly) {
+    if(pending)return;
+    const data=Object.fromEntries(fields.map(input=>[input.name,input.disabled?'':input.value.trim()]));
+    setPending(true);byId('reusableStatus').textContent=vehicleOnly ? 'Guardando matrícula…' : 'Guardando cargador y matrículas…';
+    ++reusableRequest;
+    google.script.run.withSuccessHandler(records=>{setPending(false);renderReusable(records);byId('reusableStatus').textContent=vehicleOnly ? 'Matrícula guardada para próximos DeCA.' : 'Cargador y matrículas guardados para próximos DeCA.';}).withFailureHandler(error=>{setPending(false);byId('reusableStatus').textContent=error.message||'No se pudieron guardar los datos.';}).saveDecaReusableData(data, vehicleOnly);
+  }
+  byId('saveReusable').addEventListener('click', () => saveReusable(false));
+  byId('saveVehicle').addEventListener('click', () => saveReusable(true));
+
   byId('refreshHistory').addEventListener('click', () => loadHistory(0));
   byId('moreHistory').addEventListener('click', () => loadHistory(next));
   loadHistory(0);
   loadCarriers();
+  loadReusable();
 </script>
 </body>
 </html>
