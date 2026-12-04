@@ -48,14 +48,15 @@ function listDecaCarriers() {
   assertDecaAccount_();
   const values = PropertiesService.getScriptProperties().getProperties();
   return Object.keys(values).filter(key => key.startsWith(DECA_CARRIER_PREFIX)).map(key => {
-    const {name, nif} = JSON.parse(values[key]);
-    return {name, nif};
+    const {name, nif, plate = ''} = JSON.parse(values[key]);
+    return {name, nif, plate};
   }).sort((a, b) => a.name.localeCompare(b.name, 'es') || a.nif.localeCompare(b.nif));
 }
 
 function rememberDecaCarrier_(fields, documentId) {
   const name = fields.carrierName.replace(/[\p{Z}\s]+/gu, ' ').trim();
   const nif = fields.carrierNif.replace(/[\p{Z}\s]+/gu, ' ').trim().toUpperCase();
+  const plate = fields.plate.replace(/[\p{Z}\s]+/gu, ' ').trim().toUpperCase();
   const key = DECA_CARRIER_PREFIX + nif.replace(/[ -]/g, '');
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -63,7 +64,7 @@ function rememberDecaCarrier_(fields, documentId) {
     const properties = PropertiesService.getScriptProperties();
     const existing = properties.getProperty(key);
     if (existing && JSON.parse(existing).documentId >= documentId) return;
-    properties.setProperty(key, JSON.stringify({name, nif, documentId}));
+    properties.setProperty(key, JSON.stringify({name, nif, plate, documentId}));
   } finally {
     lock.releaseLock();
   }
