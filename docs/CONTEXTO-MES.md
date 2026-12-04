@@ -1,5 +1,27 @@
 # Contexto vivo del MES de Rotoformas
 
+## Recuperación de lectura USB, 04/12/2026
+
+El lector Raspberry cierra el puerto de báscula tras 10 segundos sin recibir
+bytes y vuelve a intentar abrirlo un segundo después. La comprobación se basa
+en recepción, no en peso válido: cero, inestabilidad o tramas rechazadas que
+siguen llegando no disparan la reapertura. Se conservan 9600/7O1, el puerto
+configurado, el rechazo de pesos caducados y el reintento de cinco segundos
+tras excepciones USB o fallos de apertura. No se reinicia el puente completo
+ni se cambian habilitaciones, trabajos de impresión o estados del láser.
+
+La ventana de planta hace como máximo 10 consultas por pulsación de Pesar,
+con 1,5 segundos entre respuestas fallidas y sin mostrar el conteo. Una lectura
+válida termina la consulta; cerrar, editar manualmente o iniciar otra lectura
+cancela las respuestas pendientes. El guardado del pesaje no se reintenta.
+
+Verificado con 28 pruebas Python de puente y tres suites Node de lectura/UI;
+se comprueba sintaxis Python 3.7. La reapertura, los fallos de apertura y los
+equipos se simulan: no se ha verificado recuperación física del endpoint FTDI.
+Estos cambios de repositorio requieren instalar el programa en Raspberry y
+publicar PlantWeightPage.html en el despliegue existente de planta. No constan
+todavía esas dos operaciones ni una validación de producción para este cambio.
+
 Almacén de moldes, 26/11/2026: se conserva en el repositorio la herramienta
 independiente de Apps Script, integrada en el menú del MES y publicada también
 como página de primer nivel de Google Sites. El propietario solicitó consulta
@@ -267,4 +289,3 @@ Conserva los identificadores y URLs de QR ya distribuidos, la separación públi
 ## Preparación de materias primas por línea — 09/11/2026
 
 Publicado en versiones 63 (planta/QR) y 64 (privada). Cada línea muestra pendiente/asignada y sus lotes; cabecera con líneas preparadas. Pesaje bloqueado en UI y servidor hasta configurar PE y decidir pigmento. Guardar actualiza solo esa línea y confirma el resultado. Véase [Materias primas por OF](MATERIAS-PRIMAS-POR-OF.md). No cambia stock, equipos, URLs ni registros históricos.
-
