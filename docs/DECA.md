@@ -18,14 +18,14 @@ También admite magnitud alternativa justificada, autorización especial de
 circulación cuando proceda, y observaciones. Se utiliza como documento de control
 administrativo. La herramienta no incorpora firma contractual.
 
-Tras emitir un DeCA, el MES añade el nombre y el NIF del transportista al
-desplegable **Transportistas guardados**. El catálogo es compartido por las
-cuentas autorizadas y usa el NIF para evitar duplicados. Al elegir un
-transportista se completan sus dos campos. **Cargadores guardados** y
-**Matrículas guardadas** permiten reutilizar esos datos en otro DeCA. Para
-guardar solo la matrícula del vehículo o tractora sin emitir un documento,
-usar **Guardar matrícula del vehículo**. El resto de los datos del envío
-se introduce en cada documento.
+En la parte superior del formulario, **Cargador contractual guardado**
+rellena los datos del cargador y **Transportista y matrícula guardados**
+permite elegir un vehículo con el transportista asociado cuando esté disponible.
+También se puede elegir solo un transportista e introducir la matrícula a mano.
+Los catálogos se comparten entre las cuentas autorizadas y se actualizan al
+emitir un DeCA. Para guardar una matrícula sin emitir un documento, usar
+**Guardar matrícula del vehículo**. El resto de los datos del envío se
+introduce en cada documento.
 
 Cada emisión conserva en el alojamiento el PDF digital, su QR en SVG, los datos
 estructurados y el registro de fecha, hora y cuenta emisora. El PDF lleva el QR
